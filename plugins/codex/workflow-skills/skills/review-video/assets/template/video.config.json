@@ -1,0 +1,38 @@
+{
+  "titre": "Titre de la vidéo",
+  "sortie": "nom-du-fichier",
+  "dossierSortie": "../../design/video",
+  "baseUrl": "http://127.0.0.1:5173",
+  "selecteurPret": "main",
+  "navigateur": "chrome",
+  "viewport": {
+    "width": 1280,
+    "height": 840
+  },
+  "bandeau": "Nom du produit · maquette, données fictives",
+  "profil": null,
+  "personnes": {},
+  "marque": {
+    "logo": null,
+    "motif": null,
+    "polices": [],
+    "couleurs": {
+      "fond": "#1f2937",
+      "accent": "#e11d48",
+      "secondaire": "#93c5fd",
+      "attention": "#f59e0b",
+      "texte": "#ffffff",
+      "texteDoux": "#d1d5db"
+    }
+  },
+  "voix": {
+    "ressource": "speech-laizy-dev-swc",
+    "groupe": "rg-laizy-dev-ai",
+    "region": "swedencentral",
+    "nom": "fr-FR-Vivienne:DragonHDLatestNeural",
+    "langue": "fr-FR",
+    "compteur": "Neural HD Text to Speech Characters",
+    "eurParMillion": 19.7495
+  },
+  "licenceRemotion": null
+}

@@ -78,6 +78,7 @@ Ce projet utilise la **Feature Workflow Suite** pour implémenter les features d
 | `git-workflow-manager` | Gestion des git worktrees | Branches feature/fix/hotfix |
 | `workflow-challenger` | Review critique et analyse de gaps | Questions et recommandations |
 | `feature-workflow` | Orchestration complète (tous les skills) | Tous les outputs |
+| `review-video` | Vidéo explicative d'une app ou maquette en marche, pour la relire sans la parcourir | `design/video/*.mp4` + `DEV-Video-*.md` |
 
 ### Quand Utiliser Chaque Skill
 

@@ -1,0 +1,36 @@
+{
+  "name": "review-video",
+  "version": "1.0.0",
+  "description": "Vidéo explicative de revue (Remotion)",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.540",
+    "@remotion/fonts": "4.0.540",
+    "@remotion/media": "4.0.540",
+    "@remotion/transitions": "4.0.540",
+    "@remotion/web-renderer": "4.0.540",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.540"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/web": "0.0.166",
+    "esbuild": "^0.28.0",
+    "playwright-core": "^1.56.0",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "cout": "node scripts/estimate-cost.mjs --live",
+    "voix": "node scripts/synthesize.mjs",
+    "tournage": "node scripts/record.mjs --jobs 3",
+    "studio": "remotion studio",
+    "rendu": "node scripts/render.mjs",
+    "check": "tsc --noEmit"
+  }
+}

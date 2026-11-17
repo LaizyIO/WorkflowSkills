@@ -1,0 +1,47 @@
+{
+  "scenes": [
+    {
+      "id": "00-intro",
+      "type": "carton",
+      "titre": "Introduction",
+      "texte": "Phrase d'ouverture : ce qu'est le produit, pour qui, et ce que la vidéo va montrer.",
+      "carton": {
+        "titre": "Nom du produit",
+        "grand": true,
+        "sousTitre": "Ce que montre cette vidéo",
+        "note": {
+          "at": 0.6,
+          "texte": "Données fictives"
+        }
+      }
+    },
+    {
+      "id": "01-accueil",
+      "type": "vue",
+      "titre": "Accueil",
+      "profil": null,
+      "route": "/",
+      "visuel": "Zoom sur la navigation, puis retour à la page entière.",
+      "texte": "À quoi sert cet écran. Comment il fonctionne. Ce qu'il faut regarder."
+    },
+    {
+      "id": "99-conclusion",
+      "type": "carton",
+      "titre": "Conclusion",
+      "texte": "Ce qu'il faut retenir, et ce qui reste à décider.",
+      "carton": {
+        "titre": "À retenir",
+        "liste": [
+          {
+            "at": 0.1,
+            "texte": "Première idée"
+          },
+          {
+            "at": 0.5,
+            "texte": "Deuxième idée"
+          }
+        ]
+      }
+    }
+  ]
+}
