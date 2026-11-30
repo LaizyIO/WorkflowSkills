@@ -1,0 +1,40 @@
+---
+title: FEAT-009 Revue dossier
+type: feature
+status: approved
+created: 2026-11-30
+updated: 2026-11-30
+tags:
+  - skill
+  - revue
+  - slipstream
+---
+
+# FEAT-009 : skill `revue-dossier`
+
+## Ce que c'est
+
+À la fin d'un lot (une maquette, une itération après un point client, un lot de développement), le skill écrit le **dossier de revue** du projet : une suite d'arrêts sur les vraies pages, chacun disant ce qui a changé, d'où ça vient et ce que personne n'a décidé. Slipstream le joue dans son mode Revue. Le skill tient aussi la carte du projet (`.revue/carte.json`) et vérifie avec Playwright que chaque arrêt pointe un élément qui existe.
+
+Sortie : `<projet>/.revue/<date>-<lot>/dossier.json`, ses captures de vérification, et `.revue/carte.json`.
+
+## D'où il vient
+
+Écrit et mis au point dans le dépôt Slipstream pendant la FEAT-038 (mode Revue), du 20 au 23 novembre 2026, sur deux projets réels. Il y était rangé avec la documentation (`[DOC]-Slipstream/10-Archives/FEAT-038-Mode-Revue/revue-dossier/`) et n'était distribué nulle part : une conversation Claude ouverte dans un projet client ne le trouvait pas sans qu'on lui donne le chemin (constaté le 30 novembre).
+
+## Ce qui est livré ici
+
+- `revue-dossier/` : `SKILL.md`, `references/dossier-format.md`, six scripts (`verifier-dossier.mjs`, `verifier-carte.mjs`, `releve-ecrans.mjs`, `servir-avant.mjs`, `lancer-ensemble.mjs`, `connexion-recette.mjs`).
+- La même copie pour Codex : `plugins/codex/workflow-skills/skills/revue-dossier/`.
+- L'entrée dans `.claude-plugin/marketplace.json`, plugin 1.10.0.
+
+Copie conforme de la version du dépôt Slipstream du 23 novembre 2026, sans modification.
+
+## Source de vérité
+
+À partir de cette version, le skill se modifie **ici**. La copie du dépôt Slipstream est une archive de sa mise au point ; la référence du format reste liée au lecteur de Slipstream (`packages/visite-format`), qui lit le dossier : un champ ajouté au format se décide là-bas et se reporte ici.
+
+## Pas vérifié
+
+- Le skill n'a pas été rejoué depuis ce dépôt ni depuis le plugin installé : seule la copie des fichiers est contrôlée.
+- La version Codex n'a jamais été jouée.
