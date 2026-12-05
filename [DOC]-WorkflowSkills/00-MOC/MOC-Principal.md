@@ -11,6 +11,7 @@ tags:
 # MOC Principal
 
 ## Features
+- [[FEAT-010-Revue-Publication]] — skill `revue-publication` : publier une revue pour le client dans Laizy Revue, relecture comprise
 - [[FEAT-008-Review-Video]] — skill `review-video` : vidéo explicative de revue d'une app ou d'une maquette
 - [[FEAT-007-Taste-Design-References]]
 - [[FEAT-007-Findings]]

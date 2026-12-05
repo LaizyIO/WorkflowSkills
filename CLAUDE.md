@@ -80,6 +80,7 @@ Ce projet utilise la **Feature Workflow Suite** pour implémenter les features d
 | `feature-workflow` | Orchestration complète (tous les skills) | Tous les outputs |
 | `review-video` | Vidéo explicative d'une app ou maquette en marche, pour la relire sans la parcourir | `design/video/*.mp4` + `DEV-Video-*.md` |
 | `revue-dossier` | Dossier de revue d'un lot fini, joué arrêt par arrêt dans le mode Revue de Slipstream, et carte du projet | `.revue/<date>-<lot>/dossier.json` + `.revue/carte.json` |
+| `revue-publication` | Publication d'une revue pour le client dans Laizy Revue : choix de ce qui part, relecture (prix de Laizy, apartés, secrets), envoi après un oui | `.revue/<dossier>/controle.json` + versions pour le client |
 
 ### Quand Utiliser Chaque Skill
 
