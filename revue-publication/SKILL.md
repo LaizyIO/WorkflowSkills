@@ -37,7 +37,7 @@ The copy in `scripts/` is built from Slipstream (`packages/revue-publication`, `
 
 Run `liste` and `liste --json`. Tell the person, in a few lines:
 
-- which review is published (title, dossier id) and for which project key (`publier` prints it; it is `cle` in `publication.json`, otherwise the GitHub repository of `origin` without host, e.g. `LaizyIO/CRM-AirCloudO`, otherwise the folder name). That key must be declared on the project in Laizy Revue's back office (`cle_slipstream`), or the service will not find the project;
+- which review is published (title, dossier id) and for which project key (`publier` prints it; it is `cle` in `publication.json`, otherwise the GitHub repository of `origin` without host, e.g. `LaizyIO/Suivi-Chantiers`, otherwise the folder name). That key must be declared on the project in Laizy Revue's back office (`cle_slipstream`), or the service will not find the project;
 - how much goes (files, size);
 - what is left to decide: meetings, files to tick, amounts, questions, the review.
 
