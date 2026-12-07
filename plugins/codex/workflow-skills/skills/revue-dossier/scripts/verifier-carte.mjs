@@ -239,7 +239,8 @@ if (base && !erreurs.length) {
     for (const [id] of profils) {
       const compte = comptes.get(id);
       if (!compte) {
-        avertissements.push(`profil « ${id} » : absent du dossier ${relative(projet, cheminDossier).replace(/\\/g, "/")}, ses écrans n'ont pas été ouverts`);
+        // Le dossier déclare tous les comptes de démonstration : un rôle de la carte qui n'y est pas ne peut être ni ouvert ici, ni pris par l'agent.
+        erreurs.push(`profil « ${id} » : absent du dossier ${relative(projet, cheminDossier).replace(/\\/g, "/")}, ses écrans n'ont pas été ouverts. Déclare ce compte dans le dossier, avec sa valeur de connexion`);
         continue;
       }
       const contexte = await navigateur.newContext({ viewport: { width: 1440, height: 900 } });

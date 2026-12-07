@@ -58,9 +58,13 @@ The contract between this skill and Slipstream. Slipstream reads it with `packag
   // lines `account=password`, a path inside the project) or "coffre-azure" (one secret per profile
   // id, read with `az`). The dossier never contains a password.
 
-  "profils": [                                      // required: at least one
-    { "id": "club", "initiales": "CM", "nom": "Claire Martin", "role": "Présidente de club", "valeur": "club" }
+  "profils": [                                      // required: every demo account, used by a stop or not
+    { "id": "club", "initiales": "CM", "nom": "Claire Martin", "role": "Présidente de club", "valeur": "club", "accueil": "/accueil" }
     // `valeur` defaults to `id`. `id`: letters, digits, dashes.
+    // List every demo account of the application (its account switcher, its seed of test users), at
+    // least every role of the map, even when no stop uses it: the agent and the guided tour only switch
+    // to a profile of the dossier. `accueil`: the route where this account lands; a profile no stop
+    // uses is opened there, and the verification logs in under it there.
     // With a recipe: "compte": "admin@etude.test", the name of the profile's test account.
     // On an application with a database, the data set this profile sees, when stops depend on it:
     //   "jeu": { "nom": "Étude du banc liaison",
@@ -170,7 +174,13 @@ The contract between this skill and Slipstream. Slipstream reads it with `packag
     }
   ],
 
-  "ecrans": [ { "profil": "club", "route": "/panier", "quoi": "Panier : lignes, contrôles, montant" } ],
+  "ecrans": [
+    { "profil": "club", "route": "/panier", "quoi": "Panier : lignes, contrôles, montant" },
+    { "profil": "visiteur", "route": "/desinscription", "quoi": "Désinscription des e-mails", "acces": "adresse" }
+  ],
+  // "acces": "adresse" (optional): nothing in the application opens this screen, it is reached only by
+  // its address (mail template, error page, link received by mail). Absent: an ordinary screen. Any
+  // other value is read as ordinary, with a warning. Never on a detail screen reached by a click.
   // Every screen of the app, changed or not, for the agent of the review.
 
   "corrections": [

@@ -165,6 +165,42 @@ const corrections = Array.isArray(dossier.corrections) ? dossier.corrections : [
   }
 }
 
+// ---------- tous les comptes de démonstration ----------
+// Le dossier déclare tous les comptes de démonstration de la maquette, au moins tous les rôles de la carte,
+// qu'un arrêt s'en serve ou non : l'agent et la visite guidée ne passent que sous un profil du dossier.
+
+const cheminCarte = join(projet, ".revue", "carte.json");
+let carte = null;
+try {
+  carte = existsSync(cheminCarte) ? JSON.parse(readFileSync(cheminCarte, "utf8").replace(/^﻿/, "")) : null;
+} catch {
+  avertissements.push(".revue/carte.json illisible : les profils de la carte n'ont pas été comparés à ceux du dossier");
+}
+for (const p of carte?.profils ?? []) {
+  if (p?.id && !profils.has(p.id)) erreurs.push(`profil « ${p.id} » de la carte absent du dossier : déclare chaque compte de démonstration, avec sa valeur de connexion, même si aucun arrêt ne s'en sert`);
+}
+const accueilDe = (p) => p.accueil ?? carte?.profils?.find((q) => q?.id === p.id)?.accueil;
+const sansArret = [...profils.values()].filter((p) => !(dossier.arrets ?? []).some((a) => a.lieu?.profil === p.id || a.avant?.profil === p.id));
+for (const p of sansArret) {
+  const accueil = accueilDe(p);
+  if (!accueil) avertissements.push(`profil « ${p.id} » : aucun arrêt ne s'en sert et il n'a pas d'« accueil » (ni dans le dossier ni sur la carte) : sa connexion ne sera pas vérifiée, et l'agent ne saura pas où l'ouvrir`);
+  else if (!/^\/(?![/\\])/.test(accueil)) erreurs.push(`profil « ${p.id} » : « accueil » doit être une route de l'application (/…)`);
+}
+
+// ---------- les pages sans accès direct ----------
+// Un écran que rien dans l'application n'ouvre (`acces: "adresse"`) : on n'y arrive qu'en tapant son adresse.
+
+const parAdresse = (dossier.ecrans ?? []).filter((e) => e?.acces === "adresse");
+for (const e of dossier.ecrans ?? []) {
+  if (e?.acces !== undefined && e.acces !== "adresse") avertissements.push(`écran ${e.route} : accès « ${e.acces} » inconnu, lu comme ordinaire`);
+}
+for (const e of parAdresse) {
+  if (!profils.has(e.profil)) erreurs.push(`écran ${e.route} (accès par l'adresse) : profil « ${e.profil} » inconnu`);
+  if (/:[A-Za-z_]/.test(e.route ?? "")) erreurs.push(`écran ${e.route} (accès par l'adresse) : donne une route d'exemple qui s'ouvre, pas un modèle à paramètres`);
+  const auMenu = (carte?.menus ?? []).some((m) => (m.entrees ?? []).some((en) => en.route === e.route));
+  if (auMenu) avertissements.push(`écran ${e.route} : marqué « accès par l'adresse », alors que la carte le met dans un menu`);
+}
+
 // ---------- l'adresse de l'app ----------
 
 function adresseDeBase() {
@@ -470,6 +506,56 @@ if (baseAvant && avecAvant.length) {
     }
   }
 }
+// Les profils qu'aucun arrêt n'ouvre : chacun est connecté et ouvert à son accueil, comme le lecteur le ferait.
+let profilsVus = 0;
+const aOuvrir = option("arret") ? [] : sansArret.filter((p) => /^\/(?![/\\])/.test(accueilDe(p) ?? ""));
+if (aOuvrir.length) console.log("");
+for (const p of aOuvrir) {
+  const page = await contexte.newPage();
+  const accueil = accueilDe(p);
+  try {
+    await ouvrir(page, p, base, accueil);
+    const ici = new URL(page.url()).pathname;
+    if (/(^|\/)(login|connexion|se-connecter|signin|sign-in|auth)(\/|$)/i.test(ici) && !/(login|connexion|signin|auth)/i.test(accueil)) {
+      erreurs.push(`profil « ${p.id} » : ouvert à ${accueil}, la page arrive sur ${ici}. Sa connexion ne tient pas : vérifie sa « valeur »${dossier.connexion?.type === "recette" ? " et son « compte »" : ""}`);
+      console.log(`profil  ÉCHEC  ${p.id}  ${accueil} → ${ici}`);
+    } else {
+      profilsVus++;
+      console.log(`profil  ok  ${p.id.padEnd(14)} ${accueil}${ici !== new URL(accueil, base).pathname ? ` → ${ici}` : ""}`);
+    }
+  } catch (e) {
+    erreurs.push(`profil « ${p.id} » (${accueil}) : ${e.message.split("\n")[0]}`);
+    console.log(`profil  ÉCHEC  ${p.id}  ${accueil}  ${e.message.split("\n")[0]}`);
+  } finally {
+    await page.close();
+  }
+}
+if (aOuvrir.length) console.log(`${profilsVus} profil(s) sans arrêt connecté(s) sur ${aOuvrir.length}.`);
+// Les pages sans accès direct : chacune s'ouvre en tapant son adresse, sous son profil, et y reste.
+let adressesVues = 0;
+const aTaper = option("arret") ? [] : parAdresse.filter((e) => profils.has(e.profil) && /^\/(?![/\\])/.test(e.route ?? "") && !/:[A-Za-z_]/.test(e.route));
+if (aTaper.length) console.log("");
+for (const e of aTaper) {
+  const page = await contexte.newPage();
+  try {
+    await ouvrir(page, profils.get(e.profil), base, e.route);
+    const voulu = new URL(e.route, base).pathname;
+    const ici = new URL(page.url()).pathname;
+    if (ici !== voulu) {
+      erreurs.push(`écran ${e.route} (accès par l'adresse) : tapée sous « ${e.profil} », l'adresse mène à ${ici}. Donne une route qui s'ouvre telle quelle`);
+      console.log(`adresse  ÉCHEC  ${e.route} → ${ici}`);
+    } else {
+      adressesVues++;
+      console.log(`adresse  ok  ${e.profil.padEnd(14)} ${e.route}`);
+    }
+  } catch (x) {
+    erreurs.push(`écran ${e.route} (accès par l'adresse) : ${x.message.split("\n")[0]}`);
+    console.log(`adresse  ÉCHEC  ${e.route}  ${x.message.split("\n")[0]}`);
+  } finally {
+    await page.close();
+  }
+}
+if (aTaper.length) console.log(`${adressesVues} page(s) sans accès direct ouverte(s) par leur adresse sur ${aTaper.length}.`);
 await navigateur.close();
 erreurs.push(...erreursAvant);
 console.log(`\n${n - introuvables} arrêt(s) vérifié(s) sur ${n}${avecAvant.length ? `, ${avantVus} lieu(x) d'avant sur ${avecAvant.length}` : ""}.${captures ? ` Captures : ${captures}` : ""}`);

@@ -3,7 +3,7 @@ title: FEAT-009 Revue dossier
 type: feature
 status: approved
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-07
 tags:
   - skill
   - revue
@@ -29,6 +29,14 @@ Sortie : `<projet>/.revue/<date>-<lot>/dossier.json`, ses captures de vérificat
 - L'entrée dans `.claude-plugin/marketplace.json`, plugin 1.10.0.
 
 Copie conforme de la version du dépôt Slipstream du 23 novembre 2026, sans modification.
+
+## Mise à jour du 7 décembre 2026 (plugin 1.12.0)
+
+Reprise des deux changements faits dans Slipstream le 6 décembre (`70b557e`, `ed96317`), pour Laizy Revue :
+
+- **Tous les comptes de démonstration dans le dossier**, au moins tous les rôles de la carte, avec leur `accueil`, qu'un arrêt s'en serve ou non : l'agent et la visite guidée ne passent que sous un profil du dossier. `verifier-dossier.mjs` refuse un profil de la carte absent du dossier et ouvre chaque profil sans arrêt à son accueil ; `verifier-carte.mjs` en fait une erreur au lieu d'un avertissement.
+- **Pages sans accès direct** : `"acces": "adresse"` sur un écran que rien n'ouvre dans l'application (modèle de mail, page d'erreur). `verifier-dossier.mjs` ouvre chacune par son adresse, sous son profil.
+
 
 ## Source de vérité
 
