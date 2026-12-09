@@ -110,40 +110,61 @@ function verifier(projet, demande, partent = null) {
   } else notes.push("actions-serveur.mjs introuvable (skill revue-dossier) : la concordance d'actions.json avec le code n'a pas été vérifiée.");
   // L'origine : déclarée au back-office, pas dans l'archive.
   notes.push(declaration.origine ? `Origine attendue au back-office de Laizy Revue (« Clients et projets », origines du projet) : ${declaration.origine}. Elle ne part pas dans l'archive : vérifie-la là-bas.` : "La déclaration ne dit pas quelle origine le back-office doit avoir (« origine ») : demande-la et vérifie-la au back-office.");
-  // Le code du serveur part, pour une revue d'application, après la relecture.
-  const choix = lireJson(path.join(projet, ".revue", "publication.json")) ?? {};
-  for (const c of declaration.serveur?.code ?? []) {
-    const coche = Object.entries(choix.elements ?? {}).some(([k, v]) => v === true && (c === k || c.startsWith(`${k}/`)));
-    if (!coche) obstacles.push(`le code du serveur (${c}) n'est pas coché : pour une revue d'application il part, l'agent en a besoin pour expliquer un comportement réel. Après la relecture : revue-publication.mjs choisir --cocher ${c}`);
-  }
+  // Le code du serveur part, pour une revue d'application, après la relecture. On le juge sur les
+  // fichiers qui partent vraiment : le script de Slipstream ne descend pas dans un dossier parent décoché,
+  // si bien qu'un « src/server » coché sous un « src » décoché ne part pas.
+  if (partent?.fichiers) {
+    const lignes = new Map((partent.elements ?? []).map((e) => [e.chemin, e]));
+    for (const brut of declaration.serveur?.code ?? []) {
+      const c = String(brut).replace(/\\/g, "/").replace(/^\.\/|\/+$/g, "");
+      if (partent.fichiers.some((f) => f === c || f.startsWith(`${c}/`))) continue;
+      const morceaux = c.split("/");
+      const aCocher = morceaux.map((_, i) => morceaux.slice(0, i + 1).join("/")).filter((x) => !lignes.get(x)?.coche);
+      const parents = aCocher.filter((x) => x !== c);
+      obstacles.push(`le code du serveur (${c}) ne part pas : aucun de ses fichiers n'est dans la copie du projet. Pour une revue d'application il part, l'agent en a besoin pour expliquer un comportement réel. Après la relecture : revue-publication.mjs choisir ${aCocher.map((x) => `--cocher ${x}`).join(" ")}${parents.length ? ` (le script ne descend pas dans un dossier décoché ; cocher ${parents.join(", ")} emporte aussi ses autres dossiers : décoche ensuite ce qui ne doit pas partir, --decocher <chemin>)` : ""}`);
+    }
+  } else if (!partent?.erreur) notes.push("La liste des fichiers qui partent n'a pas été calculée : le départ du code du serveur n'est pas vérifié.");
   // Une donnée réelle entrée par un relevé ou une capture.
   const fichiers = [`.revue/${dossierId}/dossier.json`, ".revue/carte.json", ".revue/actions.json", `.revue/${dossierId}/a-reprendre.md`];
   const traces = tracesDeDonnees(projet, fichiers);
   if (traces.length) notes.push(`À relire comme données réelles possibles (${traces.length}) :\n${traces.map((t) => `      ${t.fichier}:${t.ligne} ${t.quoi} : ${t.passage}`).join("\n")}`);
+  // Sans la liste de ce qui part, rien de ce qui suit ne se vérifie : c'est un obstacle, pas un silence.
+  if (partent?.erreur) obstacles.push(`la liste des fichiers qui partent ne se calcule pas (${partent.erreur}) : ni le code du serveur, ni les fichiers ignorés par git, ni la déclaration ne peuvent être vérifiés`);
+  // La déclaration ne part pas : comptes de test, emplacement des secrets, notes internes.
+  if (partent?.fichiers?.includes(".revue/application.json")) obstacles.push(`.revue/application.json partirait : elle nomme les comptes de test et l'endroit de leurs secrets, elle reste à l'agence. revue-publication.mjs choisir --decocher .revue/application.json`);
   // Un fichier que git ignore (un fichier de comptes, une configuration locale) n'est pas fait pour partir :
   // le script de Slipstream ne lit pas .gitignore, et le code du serveur en porte souvent.
-  if (partent) {
+  if (partent?.fichiers) {
     // check-ignore sur les seuls chemins qui partent : ls-files --ignored déborde avec node_modules.
-    const r = spawnSync("git", ["-C", projet, "check-ignore", "--stdin"], { input: partent.join("\n"), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-    const ignores = new Set((r.status === 0 ? r.stdout : "").split(/\r?\n/).filter(Boolean));
-    const controle = lireJson(path.join(projet, ".revue", dossierId, "controle.json"));
-    const ecartes = new Set((controle?.points ?? []).filter((p) => p.decision === "ecarter").map((p) => p.fichier));
-    const fautifs = partent.filter((f) => ignores.has(f) && !ecartes.has(f));
-    if (fautifs.length) obstacles.push(`${fautifs.length} fichier(s) que git ignore partiraient : ${fautifs.join(", ")}. Un fichier hors de git (comptes de test, configuration locale) ne part pas : un point « secret » ou « autre » proposé « ecarter », ou décoche-le`);
+    // Code 0 : des fichiers ignorés ; 1 : aucun ; autre chose (pas de dépôt, pas de git) : on ne sait pas.
+    const r = spawnSync("git", ["-C", projet, "check-ignore", "--stdin"], { input: partent.fichiers.join("\n"), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.status !== 0 && r.status !== 1) {
+      obstacles.push(`git ne dit pas quels fichiers il ignore (${(r.error?.message ?? r.stderr ?? "").trim().split(/\r?\n/)[0] || `code ${r.status}`}) : un fichier local (comptes de test, configuration) partirait sans que rien ne le voie. Publie depuis le dépôt git du projet`);
+    } else {
+      const ignores = new Set((r.status === 0 ? r.stdout : "").split(/\r?\n/).filter(Boolean));
+      const controle = lireJson(path.join(projet, ".revue", dossierId, "controle.json"));
+      const ecartes = new Set((controle?.points ?? []).filter((p) => p.decision === "ecarter").map((p) => p.fichier));
+      const fautifs = partent.fichiers.filter((f) => ignores.has(f) && !ecartes.has(f));
+      if (fautifs.length) obstacles.push(`${fautifs.length} fichier(s) que git ignore partiraient : ${fautifs.join(", ")}. Un fichier hors de git (comptes de test, configuration locale) ne part pas : un point « secret » ou « autre » proposé « ecarter », ou décoche-le`);
+    }
   }
   if (existsSync(path.join(projet, ".revue", dossierId, "verification"))) notes.push(`.revue/${dossierId}/verification/ (captures) : jamais publié tel quel ; vérifie qu'il est décoché ou ignoré par git`);
   return { obstacles, notes, declaration, dossierId };
 }
 
-/** Les chemins de la copie du projet qui partiraient aujourd'hui (choix gardés), selon le script de Slipstream. */
+/**
+ * Ce qui partirait aujourd'hui (choix gardés), selon le script de Slipstream : les chemins de la copie
+ * du projet et les lignes de la liste. `{ erreur }` quand la liste ne se calcule pas : jamais un silence.
+ */
 async function fichiersQuiPartent(projet, demande) {
   const declaration = lireJson(path.join(projet, ".revue", "application.json"));
   if (!declaration) return null;
   try {
     const s = await chargerScript();
-    return s.preparer(projet, { dossier: dossierVise(projet, declaration, demande) }).liste.fichiers.map((f) => f.chemin);
-  } catch {
-    return null;
+    const { liste } = s.preparer(projet, { dossier: dossierVise(projet, declaration, demande) });
+    return { fichiers: liste.fichiers.map((f) => f.chemin), elements: liste.elements.map((e) => ({ chemin: e.chemin, coche: e.coche })) };
+  } catch (e) {
+    return { erreur: e.message };
   }
 }
 

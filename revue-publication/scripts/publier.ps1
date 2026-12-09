@@ -3,9 +3,9 @@
 # The key is read from the entry "laizy-revue" of the service "Slipstream" (target
 # "laizy-revue.Slipstream", the way Slipstream's keyring writes its keys), put in LAIZY_REVUE_CLE for
 # this process only, and removed at the end. It is never printed. If LAIZY_REVUE_CLE is already set,
-# it is used as is. Every argument is passed to « revue-publication.mjs publier », or, when the first
-# one is --application, the others to « revue-application.mjs publier » (a review of the client's
-# application: no mockup).
+# it is used as is. Every argument is passed to « revue-publication.mjs publier », or, when one of
+# them is --application (wherever it is), the others to « revue-application.mjs publier » (a review of
+# the client's application: no mockup).
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File publier.ps1 --sans-construire [--public client] …
 #   powershell -NoProfile -ExecutionPolicy Bypass -File publier.ps1 --application --projet . [--dossier <id>] …
@@ -54,9 +54,9 @@ if (-not $env:LAIZY_REVUE_CLE) {
   $posee = $true
 }
 $Script = "revue-publication.mjs"
-if ($Arguments.Count -gt 0 -and $Arguments[0] -eq "--application") {
+if ($Arguments -contains "--application") {
   $Script = "revue-application.mjs"
-  $Arguments = @($Arguments | Select-Object -Skip 1)
+  $Arguments = @($Arguments | Where-Object { $_ -ne "--application" })
 }
 try {
   & node (Join-Path $PSScriptRoot $Script) publier @Arguments
