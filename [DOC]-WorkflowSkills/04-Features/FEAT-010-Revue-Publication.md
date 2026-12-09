@@ -45,6 +45,10 @@ Contrat avec le script : `[DOC]-Slipstream/03-Architecture/ARCH-Envoi-d-une-revu
 
 Publication d'une revue d'application : sans maquette, par le pont `scripts/revue-application.mjs` ([[ADR-008-Pont-Publication-Application]]), code serveur après relecture, origine rappelée, fichiers ignorés par git refusés, recherche de données réelles. `publier.ps1 --application`. Détail dans [[FEAT-011-Revue-Application]].
 
+## Mise à jour du 9 décembre 2026 (plugin 1.15.0)
+
+`scripts/revue-publication.mjs` repris de Slipstream `revue-publication` 0.2.0 (`1568e7d`), qui publie lui-même une revue d'application avec `revue/actions.json` ; le pont est retiré ([[ADR-008-Pont-Publication-Application]] remplacé). `publier.ps1` vérifie `actions.json` contre le code du serveur avant d'envoyer une revue d'application ; `--application` est accepté et ignoré. Une revue de maquette part comme avant (archive identique à blanc).
+
 
 ## Source de vérité
 

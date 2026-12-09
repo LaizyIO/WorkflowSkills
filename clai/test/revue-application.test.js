@@ -187,14 +187,39 @@ const APP_PROJECT = (extra = {}) => ({
   'src/web/index.html': '<!doctype html><title>Exemple</title>',
   ...extra,
 });
-const verifierPublication = (dir) => {
-  const r = run(path.join(PUBLICATION_SCRIPTS, 'revue-application.mjs'), ['verifier', '--projet', dir, '--json']);
+const PUBLIER = path.join(PUBLICATION_SCRIPTS, 'revue-publication.mjs');
+// What Slipstream's script (revue-publication 0.2.0) says before publishing: obstacles, files that go.
+const listePublication = (dir) => {
+  const r = run(PUBLIER, ['liste', '--projet', dir, '--json']);
   return { ...r, j: JSON.parse(r.out.slice(r.out.indexOf('{'), r.out.lastIndexOf('}') + 1)) };
 };
+const cheminsQuiPartent = (j) => JSON.stringify(j).match(/"chemin":\s*"[^"]*"/g)?.map((x) => x.replace(/^"chemin":\s*"|"$/g, '')) ?? [];
+
+/** The names of the entries of a zip archive, from its central directory. */
+function entreesZip(f) {
+  const b = fs.readFileSync(f);
+  let fin = b.length - 22;
+  while (fin >= 0 && b.readUInt32LE(fin) !== 0x06054b50) fin--;
+  const noms = [];
+  for (let o = b.readUInt32LE(fin + 16), n = b.readUInt16LE(fin + 10); n > 0; n--) {
+    const l = b.readUInt16LE(o + 28);
+    noms.push(b.toString('utf8', o + 46, o + 46 + l));
+    o += 46 + l + b.readUInt16LE(o + 30) + b.readUInt16LE(o + 32);
+  }
+  return noms;
+}
+
+/** Ticks the server code, sets the local file aside, and writes a finished review without a point. */
+function relirePourPublier(dir, dossier, choix = ['--cocher', 'src', '--cocher', 'src/server', '--decocher', 'src/web', '--decocher', 'src/server/comptes-dev.local']) {
+  run(PUBLIER, ['choisir', '--projet', dir, ...choix]);
+  run(PUBLIER, ['liste', '--projet', dir, '--ecrire']);
+  const a = JSON.parse(fs.readFileSync(path.join(dir, '.revue', dossier, 'a-relire.json'), 'utf8'));
+  fs.writeFileSync(path.join(dir, '.revue', dossier, 'controle.json'), JSON.stringify({ version: 1, empreinte: a.empreinte, etat: 'fini', relu_le: '2026-12-09T21:00:00Z', points: [] }));
+}
 
 test('C: the server code counts as going only when its files are in the archive', () => {
   const dir = project(APP_PROJECT({ '.revue/publication.json': { elements: { 'src/server': true } } }));
-  const { j } = verifierPublication(dir);
+  const { j } = listePublication(dir);
   const o = j.obstacles.find((x) => /code du serveur/.test(x));
   assert.ok(o, JSON.stringify(j.obstacles));
   assert.match(o, /--cocher src\b.*--cocher src\/server|--cocher "src".*--cocher "src\/server"/);
@@ -202,34 +227,79 @@ test('C: the server code counts as going only when its files are in the archive'
 
 test('D: outside git, the list of ignored files cannot be read, and that stops the publication', () => {
   const dir = project(APP_PROJECT({ 'src/server/comptes-dev.local': 'gestion@example.test=x', '.revue/publication.json': { elements: { src: true, 'src/server': true } } }), { git: false });
-  const { j } = verifierPublication(dir);
+  const { j } = listePublication(dir);
   assert.ok(j.obstacles.some((x) => /git/.test(x)), JSON.stringify(j.obstacles));
 });
 
 test('D: inside git, an ignored file that would go stops the publication', () => {
   const dir = project(APP_PROJECT({ 'src/server/comptes-dev.local': 'gestion@example.test=x', '.revue/publication.json': { elements: { src: true, 'src/server': true } } }));
-  const { j } = verifierPublication(dir);
+  const { j } = listePublication(dir);
   assert.ok(j.obstacles.some((x) => /comptes-dev\.local/.test(x)), JSON.stringify(j.obstacles));
 });
 
-test('F: the declaration does not go with .revue/', () => {
+test('F: the declaration never goes, without anything to untick', () => {
   const dir = project(APP_PROJECT({ '.revue/publication.json': { elements: { src: true, 'src/server': true } } }));
-  const { j } = verifierPublication(dir);
-  assert.ok(j.obstacles.some((x) => /application\.json/.test(x) && /--decocher/.test(x)), JSON.stringify(j.obstacles));
-});
-
-test('F: once unticked, the declaration and the server code check pass', () => {
-  const dir = project(APP_PROJECT({ '.revue/publication.json': { elements: { src: true, 'src/server': true, '.revue/application.json': false } } }));
-  const { j } = verifierPublication(dir);
+  const { j } = listePublication(dir);
   assert.ok(!j.obstacles.some((x) => /application\.json|code du serveur|git/.test(x)), JSON.stringify(j.obstacles));
+  assert.ok(!cheminsQuiPartent(j.fichiers ?? []).includes('.revue/application.json'), 'application.json is not among the files that go');
 });
 
-// ---------- K. publier.ps1 recognises --application anywhere ----------
+test('P: a dry run of an application review carries revue/actions.json, no mockup, no declaration', () => {
+  const dir = project(APP_PROJECT({ 'src/server/comptes-dev.local': 'gestion@example.test=x' }));
+  relirePourPublier(dir, '2026-01-01-essai');
+  const zip = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'revue-zip-')), 'essai.zip');
+  const r = run(PUBLIER, ['publier', '--projet', dir, '--a-blanc', zip, '--json']);
+  assert.strictEqual(r.status, 0, r.out);
+  const j = JSON.parse(r.out.slice(r.out.indexOf('{'), r.out.lastIndexOf('}') + 1));
+  assert.deepStrictEqual(j.manifeste.application, {});
+  assert.strictEqual(j.manifeste.maquette, null);
+  assert.deepStrictEqual(j.application.actions, { part: true, nombre: 1 });
+  const noms = entreesZip(zip);
+  assert.ok(noms.includes('revue/actions.json'), noms.join(', '));
+  assert.ok(noms.includes('projet/src/server/app.js'), noms.join(', '));
+  assert.deepStrictEqual(noms.filter((n) => n.startsWith('maquette/') || /application\.json$|comptes-dev\.local$/.test(n)), []);
+});
 
-test('K: publier.ps1 routes to the application bridge wherever --application is', { skip: process.platform !== 'win32' }, () => {
-  const dir = project({});
-  const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(PUBLICATION_SCRIPTS, 'publier.ps1'), '--projet', dir, '--application'], { encoding: 'utf8', env: { ...process.env, LAIZY_REVUE_CLE: 'cle-factice' }, timeout: 120000 });
-  assert.match(`${r.stdout}${r.stderr}`, /pas de revue d'application déclarée/);
+test('P: a mockup review still builds its mockup and sends no revue/actions.json', () => {
+  const dir = project({
+    '.revue/2026-01-01-maquette/dossier.json': { ...DOSSIER, connexion: { type: 'stockage', zone: 'localStorage', cle: 'profil' }, profils: [{ id: 'gestion', nom: 'Gestion', valeur: 'gestion' }] },
+    '.revue/actions.json': { version: 1, rouge: [], actions: [] },
+    'maquette/package.json': { name: 'm', scripts: { build: 'echo' } },
+    'maquette/dist/index.html': '<html>maquette</html>',
+  });
+  relirePourPublier(dir, '2026-01-01-maquette', []);
+  const zip = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'revue-zip-')), 'maquette.zip');
+  const r = run(PUBLIER, ['publier', '--projet', dir, '--sans-construire', '--a-blanc', zip, '--json']);
+  assert.strictEqual(r.status, 0, r.out);
+  const j = JSON.parse(r.out.slice(r.out.indexOf('{'), r.out.lastIndexOf('}') + 1));
+  assert.strictEqual(j.manifeste.maquette.entree, 'index.html');
+  assert.ok(!('application' in j.manifeste));
+  const noms = entreesZip(zip);
+  assert.ok(noms.includes('maquette/index.html'), noms.join(', '));
+  assert.ok(!noms.includes('revue/actions.json'), noms.join(', '));
+});
+
+// ---------- K. publier.ps1 keeps the agreement of actions.json with the server code ----------
+
+const publierPs1 = (args) => spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(PUBLICATION_SCRIPTS, 'publier.ps1'), ...args], { encoding: 'utf8', env: { ...process.env, LAIZY_REVUE_CLE: 'cle-factice' }, timeout: 120000 });
+
+test('K: publier.ps1 stops an application review whose actions.json disagrees with the code, before sending', { skip: process.platform !== 'win32' }, () => {
+  const dir = project(APP_PROJECT({ 'src/server/app.js': 'const express = require("express");\nconst app = express();\n\napp.get("/api/liste", (req, res) => res.json([]));\napp.post("/api/nouvelle", (req, res) => res.end());\n' }));
+  const zip = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'revue-zip-')), 'x.zip');
+  const r = publierPs1(['--application', '--projet', dir, '--a-blanc', zip]);
+  assert.notStrictEqual(r.status, 0);
+  assert.match(`${r.stdout}${r.stderr}`, /pas d'accord avec le code du serveur/);
+  assert.ok(!fs.existsSync(zip));
+});
+
+test('K: publier.ps1 passes an application review whose actions.json agrees to the script itself', { skip: process.platform !== 'win32' }, () => {
+  const dir = project(APP_PROJECT({ 'src/server/comptes-dev.local': 'gestion@example.test=x' }));
+  relirePourPublier(dir, '2026-01-01-essai');
+  const zip = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'revue-zip-')), 'x.zip');
+  const r = publierPs1(['--projet', dir, '--a-blanc', zip]);
+  assert.strictEqual(r.status, 0, `${r.stdout}${r.stderr}`);
+  assert.match(r.stdout, /Revue d'application, sans maquette/);
+  assert.ok(entreesZip(zip).includes('revue/actions.json'));
 });
 
 // ---------- M. actions.json in the form Laizy Revue reads (visite-format 0.7.0) ----------
@@ -245,13 +315,13 @@ async function lecteurDeLaizyRevue() {
   const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'visite-format-'));
   const tar = require('node:zlib').gunzipSync(fs.readFileSync(VISITE_FORMAT_TGZ));
   for (let o = 0; o + 512 <= tar.length;) {
-    const nom = tar.toString('utf8', o, o + 100).replace(/ .*$/s, '');
+    const nom = tar.toString('utf8', o, o + 100).replace(/\0.*$/s, '');
     if (!nom) break;
-    const taille = parseInt(tar.toString('utf8', o + 124, o + 136).replace(/ .*$/s, '').trim() || '0', 8);
+    const taille = parseInt(tar.toString('utf8', o + 124, o + 136).replace(/\0.*$/s, '').trim() || '0', 8);
     const type = String.fromCharCode(tar[o + 156]);
-    const prefixe = tar.toString('utf8', o + 345, o + 500).replace(/ .*$/s, '');
+    const prefixe = tar.toString('utf8', o + 345, o + 500).replace(/\0.*$/s, '');
     const rel = path.normalize(prefixe ? `${prefixe}/${nom}` : nom);
-    if ((type === '0' || type === ' ') && !rel.startsWith('..')) {
+    if ((type === '0' || type === '\0') && !rel.startsWith('..')) {
       fs.mkdirSync(path.dirname(path.join(dest, rel)), { recursive: true });
       fs.writeFileSync(path.join(dest, rel), tar.subarray(o + 512, o + 512 + taille));
     }

@@ -1,7 +1,7 @@
 ---
 title: ADR-008 Un pont pour publier une revue d'application sans maquette
 type: adr
-status: review
+status: deprecated
 created: 2026-12-09
 updated: 2026-12-09
 tags:
@@ -11,6 +11,8 @@ tags:
 ---
 
 # ADR-008 — Publier une revue d'application par un pont
+
+> **Remplacé le 9 décembre 2026.** Slipstream publie lui-même une revue d'application depuis `packages/revue-publication` 0.2.0 (commit `1568e7d` de son `main`) : sans maquette, manifeste `application: {}` et `maquette: null`, `revue/actions.json` lu par `lireActions`, déclaration jamais envoyée. Le skill `revue-publication` porte ce script (plugin 1.15.0) et le pont `revue-application.mjs` est retiré. Seule la concordance d'`actions.json` avec le code du serveur reste au skill (`publier.ps1`, `actions-serveur.mjs --verifier`). Voir [[FEAT-011-Revue-Application]].
 
 ## Contexte
 

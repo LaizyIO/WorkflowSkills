@@ -3,12 +3,17 @@
 # The key is read from the entry "laizy-revue" of the service "Slipstream" (target
 # "laizy-revue.Slipstream", the way Slipstream's keyring writes its keys), put in LAIZY_REVUE_CLE for
 # this process only, and removed at the end. It is never printed. If LAIZY_REVUE_CLE is already set,
-# it is used as is. Every argument is passed to « revue-publication.mjs publier », or, when one of
-# them is --application (wherever it is), the others to « revue-application.mjs publier » (a review of
-# the client's application: no mockup).
+# it is used as is. Every argument is passed to « revue-publication.mjs publier ».
+#
+# A review of the client's application (.revue/application.json in the project) is published by the
+# same script, without a mockup. Before it, and before reading the key, `actions-serveur.mjs
+# --verifier` (skill revue-dossier) must agree: .revue/actions.json present, in the form Laizy Revue
+# reads, and in agreement with the server code today. Slipstream's script does not check that
+# agreement; this one stops when it fails or cannot run. `--application` is still accepted and ignored:
+# the script recognises the review by the declaration.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File publier.ps1 --sans-construire [--public client] …
-#   powershell -NoProfile -ExecutionPolicy Bypass -File publier.ps1 --application --projet . [--dossier <id>] …
+#   powershell -NoProfile -ExecutionPolicy Bypass -File publier.ps1 --projet . [--dossier <id>] …
 #
 # To store the key, once, in a terminal (the key is typed in a masked prompt, never shown):
 #   cmdkey /generic:laizy-revue.Slipstream /user:laizy-revue /pass
@@ -41,6 +46,31 @@ public static string Lire(string cible) {
 }
 '@
 
+$Arguments = @($Arguments | Where-Object { $_ -ne "--application" })
+
+# The project: --projet <dossier> (or --projet=<dossier>), otherwise the current folder.
+$Projet = (Get-Location).Path
+for ($i = 0; $i -lt $Arguments.Count; $i++) {
+  if ($Arguments[$i] -eq "--projet" -and $i + 1 -lt $Arguments.Count) { $Projet = $Arguments[$i + 1] }
+  elseif ($Arguments[$i] -like "--projet=*") { $Projet = $Arguments[$i].Substring(9) }
+}
+if (-not [System.IO.Path]::IsPathRooted($Projet)) { $Projet = Join-Path (Get-Location).Path $Projet }
+$Projet = [System.IO.Path]::GetFullPath($Projet)
+
+# An application review: actions.json must agree with the server code before anything leaves.
+if (Test-Path -LiteralPath (Join-Path $Projet ".revue/application.json")) {
+  $Actions = Join-Path $PSScriptRoot "../../revue-dossier/scripts/actions-serveur.mjs"
+  if (-not (Test-Path -LiteralPath $Actions)) {
+    Write-Error "Revue d'application : actions-serveur.mjs (skill revue-dossier) est introuvable, la concordance d'actions.json avec le code du serveur ne se vérifie pas. Rien n'est envoyé."
+    exit 1
+  }
+  & node $Actions $Projet --verifier
+  if ($LASTEXITCODE -ne 0) {
+    Write-Error "Revue d'application : .revue/actions.json n'est pas d'accord avec le code du serveur (ci-dessus). Relance revue-dossier (étape des actions). Rien n'est envoyé."
+    exit 1
+  }
+}
+
 $posee = $false
 if (-not $env:LAIZY_REVUE_CLE) {
   $cle = [RevuePublication.Coffre]::Lire($Cible)
@@ -53,13 +83,8 @@ if (-not $env:LAIZY_REVUE_CLE) {
   Remove-Variable cle
   $posee = $true
 }
-$Script = "revue-publication.mjs"
-if ($Arguments -contains "--application") {
-  $Script = "revue-application.mjs"
-  $Arguments = @($Arguments | Where-Object { $_ -ne "--application" })
-}
 try {
-  & node (Join-Path $PSScriptRoot $Script) publier @Arguments
+  & node (Join-Path $PSScriptRoot "revue-publication.mjs") publier @Arguments
   $code = $LASTEXITCODE
 } finally {
   if ($posee) { Remove-Item Env:LAIZY_REVUE_CLE -ErrorAction SilentlyContinue }

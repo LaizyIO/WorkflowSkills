@@ -76,11 +76,39 @@ Laizy Revue lit `.revue/actions.json` avec `lireActions` de `visite-format` 0.7.
 - **Publication** : le pont `revue-application.mjs` reste (ADR-008 toujours en vigueur) tant que Slipstream n'a pas reconstruit son script avec la publication native d'une revue d'application et `revue/actions.json`. Il passe par `--verifier` : un `actions.json` de l'ancienne forme bloque désormais la publication jusqu'à `--ecrire`.
 - Tests ajoutés (`clai/test/revue-application.test.js`, M) : un fichier écrit par `--ecrire`, puis classé, est lu par le vrai `lireActions` de `visite-format` 0.7.0 (paquet vendu par Laizy Revue, lu sans rien y modifier) sans avertissement ; conversion d'un fichier de l'ancienne forme ; action qui écrit sans `libelles` signalée ; `masse` absente de la liste rouge, identique à celle du paquet ; garde qui laisse passer une écriture classée `lecture`.
 
+## Publication native par Slipstream, le pont retiré (9 décembre 2026, plugin 1.15.0)
+
+Slipstream publie lui-même une revue d'application depuis `packages/revue-publication` 0.2.0 (`1568e7d` sur son `main`). Le script, construit depuis ce commit dans une copie à part (rien n'est modifié dans Slipstream), remplace celui du 5 décembre dans les deux copies du skill ; `scripts/revue-application.mjs` est retiré et [[ADR-008-Pont-Publication-Application]] est remplacé.
+
+Ce que vérifiait le pont, et ce que fait le script :
+
+| Contrôle du pont | Script 0.2.0 |
+|---|---|
+| Déclaration présente, `"revue": "application"` | oui ; une déclaration illisible devient un obstacle (le pont la prenait pour une revue de maquette) |
+| Dossier déclaré dans `dossiers`, `dossier.json` présent | oui |
+| Ni `connexion` ni compte ou valeur sur un rôle | oui |
+| `actions.json` présent | **non** : absent, c'est une note (« les cartes n'annonceront rien »). Gardé par `actions-serveur.mjs --verifier`, qui échoue sans fichier |
+| `actions.json` d'accord avec le code du serveur | **non**, volontairement. Gardé dans le skill : `publier.ps1` lance `actions-serveur.mjs --verifier` avant de lire la clé et n'envoie rien s'il échoue ou s'il est introuvable |
+| Origine attendue au back-office (note) | oui |
+| Code du serveur qui part, jugé sur les fichiers qui partent, avec la commande `choisir` | oui |
+| Liste des fichiers qui ne se calcule pas : obstacle | oui (le script s'arrête) |
+| `.revue/application.json` qui partirait : obstacle, à décocher | mieux : jamais envoyée (rang « Jamais »), rien à décocher |
+| Fichier ignoré par git qui partirait, git qui ne répond pas | oui |
+| Traces de données réelles (note) | oui, mêmes motifs |
+| `verification/` présent : note | note seulement s'il part |
+| Manifeste sans `maquette/` ni `maquette` | oui, par construction |
+| — | en plus : `actions.json` (ou sa version pour le client) passé par `lireActions`, un avertissement est un obstacle ; `actions.json` ne s'écarte pas à la relecture ; il part sous `revue/actions.json` |
+
+- **`publier.ps1`** n'a plus qu'un chemin : `revue-publication.mjs publier`. Si le projet déclare une revue d'application, il exige d'abord `actions-serveur.mjs --verifier`. `--application` est accepté et ignoré.
+- **SKILL et références** : `liste`, la marche à blanc et `actions-serveur.mjs --verifier` remplacent `revue-application.mjs verifier` ; la déclaration n'est plus à décocher.
+- **Format installé** : le lecteur du script 0.2.0 lit `connexion « personne »` et le motif de route avec `attendre` ; `application.mjs` le dit et la vérification les accepte désormais (`capacitesDuFormat`). Le SKILL de `revue-dossier` ne les interdit plus.
+- **Vérifié** : tests `clai/test/revue-application.test.js` (23 sur 23) — C, D, F rejoués sur `liste --json` du script, publication à blanc d'une revue d'application (`revue/actions.json` présent, ni `maquette/`, ni `.revue/application.json`, ni fichier ignoré), revue de maquette inchangée (maquette construite, pas de `revue/actions.json`), `publier.ps1` qui arrête un `actions.json` en désaccord avant d'envoyer et passe un projet d'accord au script. À la main, sur un projet de maquette fictif : archives à blanc de l'ancien et du nouveau script identiques (mêmes entrées, même manifeste hors date et nom du dossier).
+
 ## Pas vérifié
 
 - Le bac à sable réel de la machine d'essai (la même machine porte une étude aux données réelles) : ni relevé ni vérifié, par construction.
-- Un envoi réel à Laizy Revue, et la lecture de l'archive par `lireEnvoi` du service (seules ses règles d'entrées ont été comparées à la main).
-- Les champs du lot P4 (pas livrés).
+- Un envoi réel à Laizy Revue (rien n'est envoyé à `revue.laizy.io` dans ces lots), et la lecture de l'archive par `lireEnvoi` du service (seules ses règles d'entrées ont été comparées à la main).
+- Les champs du lot P4 sur un vrai dossier : le lecteur installé les lit, la vérification les accepte, aucun dossier ne les a encore joués.
 - La version Codex (copie conforme, jamais jouée).
 - Le classement complet de `actions.json` du premier projet : propositions du script et corrections ponctuelles, pas une lecture de chaque point d'entrée. Son fichier est encore dans l'ancienne forme : `--ecrire` le convertit, et ses `libelles` restent à relever sur les écrans du bac à sable.
 - La séparation « sans geste / après un clic » du relevé sur une vraie application (seule la garde est testée, sur une page simulée).

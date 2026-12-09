@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // src/cli.ts
-import path8 from "node:path";
+import path9 from "node:path";
 import { parseArgs } from "node:util";
 
 // src/choix.ts
@@ -62,11 +62,11 @@ function ecrireChoixDuProjet(projet, c) {
 }
 
 // src/envoi.ts
-import { spawnSync as spawnSync2 } from "node:child_process";
+import { spawnSync as spawnSync3 } from "node:child_process";
 import { createHash as createHash3 } from "node:crypto";
-import { existsSync as existsSync6, readdirSync as readdirSync3, readFileSync as readFileSync8, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync7, readdirSync as readdirSync3, readFileSync as readFileSync9, writeFileSync as writeFileSync3 } from "node:fs";
 import os2 from "node:os";
-import path7 from "node:path";
+import path8 from "node:path";
 
 // ../../node_modules/.pnpm/fflate@0.8.3/node_modules/fflate/esm/index.mjs
 import { createRequire } from "module";
@@ -785,6 +785,7 @@ function zipSync(data, opts) {
 }
 
 // ../visite-format/dist/types.js
+var ACCES_ECRAN = ["adresse"];
 var DossierInvalide = class extends Error {
   erreurs;
   constructor(erreurs) {
@@ -825,6 +826,101 @@ function lireReference(v, arrets, avertissements) {
     reference.serveur = serveur;
   return reference;
 }
+
+// ../visite-format/dist/promenade.js
+var mots = (liste2) => new RegExp(`(^|[^a-z])(${liste2})(?![a-z])`);
+var SUPPRIMER = mots("supprim\\w*|effac\\w+|retirer|retire|enlever|detruire|purger|vider|revoquer|resilier|radier|desinscrire|corbeille|delete|remove|annuler (la|le|l|les|cette|cet|ce|ma|mon|mes|sa|son|ses|une|un) ?\\w*");
+var ENVOYER = mots("envoyer|envoyez|envoie|envoies|envoient|envoi|renvoyer|expedier|transmettre|notifier|publier|diffuser|signifier|relancer|payer|payez|paie|paye|regler|rembourser|facturer|commander|passer (la |une )?commande|signer|deposer|soumettre|partager|inviter|exporter|export|telecharger|imprimer|par (e-?)?mail|par courriel|par sms|send|pay|share|download|print|publish|invite");
+var DECONNECTER = mots("deconnexion|se deconnecter|deconnecter|logout|log out|sign out|quitter la session");
+var REGARDER = mots("voir|afficher|affiche|ouvrir|consulter|details?|apercu|previsualiser|deplier|replier|developper|reduire|masquer|suivante?|precedente?|plus|moins|filtrer|filtres?|trier|rechercher|chercher|actualiser|rafraichir|recharger|charger plus|tout voir|comparer|selectionner|tout selectionner|choisir|page \\d+|\\d+|show|view|open|more|next|previous");
+var ENREGISTRER = mots("enregistrer|enregistre|sauvegarder|valider|validez|confirmer|appliquer|terminer|finaliser|mettre a jour|ok|oui|save|apply|confirm|update|submit");
+var AGIR = mots("creer|cree|nouveau|nouvelle|nouvel|ajouter|ajoute|modifier|editer|renommer|fusionner|dupliquer|archiver|cloturer|clore|rouvrir|affecter|attribuer|assigner|accepter|refuser|rejeter|approuver|importer|renouveler|inscrire|activer|desactiver|marquer|deplacer|classer|rattacher|detacher|lier|associer|generer|lancer|demarrer|rediger|preparer|corriger|remplacer|reinitialiser|create|add|new|edit|merge|import");
+var CHERCHE = mots("recherch\\w*|cherch\\w*|filtr\\w*|search|filter|trouver");
+var FILTRE = mots("filtr\\w*|tri|trier|afficher|par page|periode|statut|vue|annee|saison|categorie|type|etat|search|filter|sort");
+var PAS_PAR_GESTE = 3;
+
+// ../visite-format/dist/production.js
+var FAMILLES_ROUGES = Object.freeze([
+  {
+    id: "sortir",
+    nom: "faire sortir quelque chose vers quelqu'un (envoyer, inviter, partager, publier)",
+    motifs: ["envoy\\w*", "renvoy\\w*", "envoi", "expedi\\w*", "transmet\\w*", "notifi\\w*", "invit\\w*", "partag\\w*", "publi\\w*", "diffus\\w*", "signifi\\w*", "relanc\\w*", "(donner|ouvrir) (l |un )?acces", "par (e-?)?mail", "par courriel", "par sms", "send", "share", "publish", "notify"]
+  },
+  {
+    id: "engager",
+    nom: "engager (signer, valider d\xE9finitivement, soumettre \xE0 un tiers, ouvrir un effet l\xE9gal)",
+    motifs: ["sign\\w*", "definitiv\\w*", "soumet\\w*", "soumis\\w*", "certifi\\w*", "delivr\\w*", "homologu\\w*", "cloturer", "clore", "finaliser", "submit"]
+  },
+  {
+    id: "argent",
+    nom: "l'argent (payer, rembourser, facturer, commander, changer un montant, un tarif, un abonnement)",
+    motifs: ["pay\\w*", "paie\\w*", "regler", "reglement", "rembours\\w*", "factur\\w*", "command\\w*", "encaiss\\w*", "virement", "prelev\\w*", "montant", "tarif\\w*", "prix", "abonnement", "souscri\\w*", "refund", "invoice", "checkout", "order", "billing", "subscription"]
+  },
+  {
+    id: "detruire",
+    nom: "d\xE9truire ou ne plus pouvoir revenir en arri\xE8re (supprimer, annuler, fusionner, archiver, purger, \xE9craser)",
+    motifs: ["supprim\\w*", "effac\\w*", "detrui\\w*", "annul\\w*", "fusionn\\w*", "archiv\\w*", "purg\\w*", "ecras\\w*", "vider", "retirer", "revoqu\\w*", "resili\\w*", "radi(er|ation)", "reinitialis\\w*", "delete", "remove", "cancel", "merge", "purge", "reset", "overwrite"]
+  },
+  {
+    id: "comptes",
+    nom: "comptes, droits et s\xE9curit\xE9 (connexion, mots de passe, double authentification, cl\xE9s, utilisateurs, r\xF4les, r\xE9glages)",
+    motifs: ["connexion", "connecter", "deconnect\\w*", "mot de passe", "mots de passe", "authentif\\w*", "2fa", "totp", "cles?", "jetons?", "token", "api key", "utilisateurs?", "(mon |le |un |du |des |les |votre |vos |nouveau |nouvel )comptes?(?! rendu)", "roles?", "droits? d acces", "permissions?", "habilitations?", "reglages", "parametres", "configuration", "login", "logout", "sign in", "sign out", "password", "users?", "accounts?", "settings", "admin\\w*"]
+  },
+  {
+    id: "donnees",
+    nom: "faire sortir des donn\xE9es (exporter, t\xE9l\xE9charger, imprimer en lot)",
+    motifs: ["export\\w*", "telecharg\\w*", "imprim\\w*", "extraire", "extraction", "download", "print"]
+  },
+  {
+    id: "fichier",
+    nom: "faire entrer un fichier (d\xE9poser, importer)",
+    motifs: ["depos\\w*", "import\\w*", "joindre", "pieces? jointes?", "televers\\w*", "upload\\w*", "attach\\w*"]
+  }
+]);
+var FAMILLES_SENSIBLES = Object.freeze([
+  {
+    id: "masse",
+    nom: "agir en masse (un geste qui touche plusieurs enregistrements d'un coup)",
+    motifs: ["en masse", "en lot", "par lot", "groupee?s?", "la selection", "selectionne(e|s|es)", "tous les", "toutes les", "bulk", "selected"]
+  }
+]);
+var SENSIBLES = new Set(FAMILLES_SENSIBLES.map((f) => f.id));
+var CLASSES_D_ACTION = ["lecture", "ecrit", "sensible", "rouge"];
+var METHODES = /^(GET|HEAD|POST|PUT|PATCH|DELETE)$/;
+function lireActions(v) {
+  const avertissements = [];
+  const o = v && typeof v === "object" ? v : {};
+  const actions = [];
+  for (const [i2, brut2] of (Array.isArray(o.actions) ? o.actions : []).slice(0, 500).entries()) {
+    const x2 = brut2 && typeof brut2 === "object" ? brut2 : {};
+    const methode = typeof x2.methode === "string" ? x2.methode.trim().toUpperCase() : "";
+    const chemin2 = typeof x2.chemin === "string" ? x2.chemin.trim() : "";
+    const classe = CLASSES_D_ACTION.includes(x2.classe) ? x2.classe : null;
+    if (!METHODES.test(methode) || !/^\/[^\s?#]{0,200}$/.test(chemin2) || !classe) {
+      avertissements.push(`action ${i2 + 1} \xE9cart\xE9e : il lui faut \xAB methode \xBB, un \xAB chemin \xBB commen\xE7ant par / et une \xAB classe \xBB (lecture, ecrit, sensible, rouge)`);
+      continue;
+    }
+    const a = { methode, chemin: chemin2, classe };
+    if (typeof x2.effet === "string" && x2.effet.trim())
+      a.effet = x2.effet.replace(/\s+/g, " ").trim().slice(0, 200);
+    const libelles = (Array.isArray(x2.libelles) ? x2.libelles : []).filter((l) => typeof l === "string" && l.trim().length > 0).map((l) => l.replace(/\s+/g, " ").trim().slice(0, 70)).slice(0, 12);
+    if (libelles.length)
+      a.libelles = libelles;
+    actions.push(a);
+  }
+  const rouge = [];
+  for (const brut2 of (Array.isArray(o.rouge) ? o.rouge : []).slice(0, 40)) {
+    const x2 = brut2 && typeof brut2 === "object" ? brut2 : {};
+    const m = (Array.isArray(x2.mots) ? x2.mots : []).filter((w) => typeof w === "string" && w.trim().length > 0).slice(0, 60);
+    if (typeof x2.famille !== "string" || !m.length && !SENSIBLES.has(x2.famille)) {
+      avertissements.push("ajout \xE0 la liste rouge \xE9cart\xE9 : il lui faut \xAB famille \xBB et \xAB mots \xBB (\xAB mots \xBB est facultatif pour rendre rouge la famille \xAB masse \xBB)");
+      continue;
+    }
+    rouge.push({ famille: x2.famille, mots: m });
+  }
+  return { actions: { version: 1, actions, rouge }, avertissements };
+}
+var estMotif = (route) => /(^|\/):[A-Za-z_][A-Za-z0-9_]*/.test(route);
 
 // ../visite-format/dist/notes.js
 var NATURES_NOTE = ["texte", "style", "comportement", "donnee", "idee", "client"];
@@ -1013,6 +1109,8 @@ function lireConnexion(v, avertissements) {
   const o = objet3(v);
   if (!o)
     return void 0;
+  if (o.type === "personne")
+    return { type: "personne" };
   if (o.type === "recette") {
     const r = lireRecette(o);
     if (typeof r !== "string")
@@ -1078,6 +1176,13 @@ function lireDossier(source) {
       profil.valeur = brut(x2.valeur);
     if (texte(x2.compte, 120))
       profil.compte = texte(x2.compte, 120);
+    const accueil = brut(x2.accueil);
+    if (accueil) {
+      if (/^\/(?![/\\])/.test(accueil) && accueil.length <= 300)
+        profil.accueil = accueil;
+      else
+        avertissements.push(`profil \xAB ${id} \xBB : \xAB accueil \xBB doit \xEAtre une route de l'application (/\u2026), \xE9cart\xE9`);
+    }
     const jeu = objet3(x2.jeu);
     if (jeu && texte(jeu.nom, 80)) {
       profil.jeu = { nom: texte(jeu.nom, 80) };
@@ -1183,7 +1288,18 @@ function lireDossier(source) {
       }
       questions.push(prevue);
     }
-    const arret = { id, chapitre, nature, titre, lieu: { profil, route, cible, preparation }, texte: corps, sources, exigences: liste(x2.exigences).map((e) => texte(e, 24)).filter(Boolean).slice(0, 12), questions };
+    const lieu = { profil, route, cible, preparation };
+    if (l.attendre !== void 0 && l.attendre !== "la personne")
+      avertissements.push(`${ou} : \xAB lieu.attendre \xBB ne conna\xEEt que \xAB la personne \xBB, \xE9cart\xE9`);
+    if (l.attendre === "la personne")
+      lieu.attendre = "la personne";
+    else if (estMotif(route)) {
+      lieu.attendre = "la personne";
+      avertissements.push(`${ou} : la route \xAB ${texte(route, 80)} \xBB est un motif, que le lecteur ne sait pas ouvrir : lue avec \xAB attendre: "la personne" \xBB`);
+    }
+    if (lieu.attendre && preparation.length)
+      avertissements.push(`${ou} : un arr\xEAt que la personne ouvre elle-m\xEAme garde sa pr\xE9paration, jou\xE9e sous garde une fois qu'elle y est`);
+    const arret = { id, chapitre, nature, titre, lieu, texte: corps, sources, exigences: liste(x2.exigences).map((e) => texte(e, 24)).filter(Boolean).slice(0, 12), questions };
     const temps = [];
     let apres = -1;
     for (const [j, t] of liste(x2.temps).slice(0, 6).entries()) {
@@ -1233,7 +1349,17 @@ function lireDossier(source) {
   const vides = chapitres.filter((c) => !arrets.some((a) => a.chapitre === c.id));
   for (const c of vides)
     avertissements.push(`chapitre \xAB ${c.titre} \xBB sans arr\xEAt, retir\xE9 de la frise`);
-  const ecrans = liste(o.ecrans).map((e) => ({ profil: ident(objet3(e)?.profil), route: brut(objet3(e)?.route), quoi: texte(objet3(e)?.quoi, 160) })).filter((e) => e.route.startsWith("/") && profils.some((p) => p.id === e.profil)).slice(0, 80);
+  const ecrans = liste(o.ecrans).map((e) => {
+    const x2 = objet3(e);
+    const ecran = { profil: ident(x2?.profil), route: brut(x2?.route), quoi: texte(x2?.quoi, 160) };
+    if (x2?.acces !== void 0) {
+      if (ACCES_ECRAN.includes(x2.acces))
+        ecran.acces = x2.acces;
+      else
+        avertissements.push(`\xE9cran ${texte(ecran.route, 80)} : acc\xE8s \xAB ${texte(String(x2.acces), 40)} \xBB inconnu, lu comme ordinaire`);
+    }
+    return ecran;
+  }).filter((e) => e.route.startsWith("/") && profils.some((p) => p.id === e.profil)).slice(0, 80);
   const origines = {};
   for (const [code, v] of Object.entries(objet3(o.origines) ?? {}).slice(0, 400)) {
     const x2 = objet3(v) ?? {};
@@ -1307,6 +1433,11 @@ function lireDossier(source) {
     dossier.reference = reference;
   if (profils.length > 1 && !connexion)
     avertissements.push("plusieurs profils sans \xAB connexion \xBB : le lecteur ne saura pas en changer");
+  if (connexion?.type === "personne") {
+    const comptes = profils.filter((q) => q.compte || q.valeur).map((q) => q.id);
+    if (comptes.length)
+      avertissements.push(`connexion \xAB personne \xBB : la personne se connecte elle-m\xEAme, \xAB compte \xBB et \xAB valeur \xBB des profils ${comptes.join(", ")} sont ignor\xE9s`);
+  }
   return { dossier, avertissements };
 }
 function lireCorrections(v, arrets, avertissements) {
@@ -1344,18 +1475,6 @@ function lireDossierTexte(contenu) {
   }
   return lireDossier(source);
 }
-
-// ../visite-format/dist/promenade.js
-var mots = (liste2) => new RegExp(`(^|[^a-z])(${liste2})(?![a-z])`);
-var SUPPRIMER = mots("supprim\\w*|effac\\w+|retirer|retire|enlever|detruire|purger|vider|revoquer|resilier|radier|desinscrire|corbeille|delete|remove|annuler (la|le|l|les|cette|cet|ce|ma|mon|mes|sa|son|ses|une|un) ?\\w*");
-var ENVOYER = mots("envoyer|envoyez|envoie|envoies|envoient|envoi|renvoyer|expedier|transmettre|notifier|publier|diffuser|signifier|relancer|payer|payez|paie|paye|regler|rembourser|facturer|commander|passer (la |une )?commande|signer|deposer|soumettre|partager|inviter|exporter|export|telecharger|imprimer|par (e-?)?mail|par courriel|par sms|send|pay|share|download|print|publish|invite");
-var DECONNECTER = mots("deconnexion|se deconnecter|deconnecter|logout|log out|sign out|quitter la session");
-var REGARDER = mots("voir|afficher|affiche|ouvrir|consulter|details?|apercu|previsualiser|deplier|replier|developper|reduire|masquer|suivante?|precedente?|plus|moins|filtrer|filtres?|trier|rechercher|chercher|actualiser|rafraichir|recharger|charger plus|tout voir|comparer|selectionner|tout selectionner|choisir|page \\d+|\\d+|show|view|open|more|next|previous");
-var ENREGISTRER = mots("enregistrer|enregistre|sauvegarder|valider|validez|confirmer|appliquer|terminer|finaliser|mettre a jour|ok|oui|save|apply|confirm|update|submit");
-var AGIR = mots("creer|cree|nouveau|nouvelle|nouvel|ajouter|ajoute|modifier|editer|renommer|fusionner|dupliquer|archiver|cloturer|clore|rouvrir|affecter|attribuer|assigner|accepter|refuser|rejeter|approuver|importer|renouveler|inscrire|activer|desactiver|marquer|deplacer|classer|rattacher|detacher|lier|associer|generer|lancer|demarrer|rediger|preparer|corriger|remplacer|reinitialiser|create|add|new|edit|merge|import");
-var CHERCHE = mots("recherch\\w*|cherch\\w*|filtr\\w*|search|filter|trouver");
-var FILTRE = mots("filtr\\w*|tri|trier|afficher|par page|periode|statut|vue|annee|saison|categorie|type|etat|search|filter|sort");
-var PAS_PAR_GESTE = 3;
 
 // ../visite-format/dist/carte-ecrite.js
 var PROFILS_MAX = 24;
@@ -1568,10 +1687,10 @@ var SCHEMA_DE_NOTE = {
 // ../visite-agent/dist/invite.js
 var PROMENADE = `
 Te promener dans l'application et d\xE9montrer :
-- Quand la personne demande o\xF9 se trouve une chose ou comment on fait une action (\xAB montre-moi o\xF9\u2026 \xBB, \xAB comment on\u2026 \xBB, \xAB fais-moi voir\u2026 \xBB), fais le parcours toi-m\xEAme dans la page, en direct, au lieu de l'expliquer de loin. Pour une simple question de sens ou d'origine, r\xE9ponds sans te promener.
+- Quand la personne demande o\xF9 se trouve une chose ou comment on fait une action (\xAB montre-moi o\xF9\u2026 \xBB, \xAB montrez-moi comment\u2026 \xBB, \xAB comment on\u2026 \xBB, \xAB fais-moi voir\u2026 \xBB, \xAB faites-moi voir\u2026 \xBB), fais le parcours toi-m\xEAme dans la page, en direct, au lieu de l'expliquer de loin. Pour une simple question de sens ou d'origine, r\xE9ponds sans te promener.
 - \xAB Montre-moi comment on fait \xBB demande une d\xE9monstration : tu fais la chose toi-m\xEAme, \xE9tape apr\xE8s \xE9tape, jusqu'au dernier \xE9cran. Ouvrir le premier \xE9cran puis raconter la suite ne suffit pas : chaque \xE9tape que tu allais d\xE9crire (\xAB tu coches les lignes, puis tu ajoutes au panier \xBB), tu la joues avec \`agir\` au lieu de la dire. Tu ne t'arr\xEAtes que quand la d\xE9monstration est finie, ou devant un geste que tu n'as pas le droit de faire.
-- Chaque question arrive avec le relev\xE9 de l'\xE9cran : ce sur quoi on peut agir, chaque \xE9l\xE9ment avec son rep\xE8re (e12), son r\xF4le, son libell\xE9 et son \xE9tat. \`agir\` ne prend que des rep\xE8res du dernier relev\xE9 re\xE7u. Ne devine jamais un rep\xE8re ni un libell\xE9 : ce qui n'est pas dans le relev\xE9 n'est pas sur l'\xE9cran.
-- Vise juste avant de chercher \xE0 l'\xE9cran. La carte du projet, \xE0 la fin de cette consigne quand le projet en a une, donne tous ses \xE9crans, sous quel profil ils s'ouvrent, ce \xE0 quoi ils servent et ce qu'on y fait : c'est par elle que tu trouves o\xF9 se voit une chose, d\xE8s la premi\xE8re question, sans t\xE2tonner. \`ecrans\` du dossier donne les routes de son lot ; la carte de ce que tu as vu toi-m\xEAme, jointe \xE0 la question quand tu t'es d\xE9j\xE0 promen\xE9 dans l'application, dit comment on arrive \xE0 ces \xE9crans-l\xE0 et ce qu'on y trouve ; les routes d\xE9clar\xE9es dans le code, jointes aussi, donnent celles que personne n'a encore d\xE9crites ; les liens du relev\xE9 donnent le reste. Ces listes sont des aides, pas des limites : tu peux ouvrir tout \xE9cran de l'application, qu'il soit sur une carte ou non. Si aucune ne convient, \`chercher\` trouve dans le code la route ou le bouton (cherche le libell\xE9 attendu, le nom de la fonction, \xAB route \xBB). \`aller\` ouvre n'importe quelle route de l'application, m\xEAme une que le dossier ne liste pas.
+- Chaque question arrive avec le relev\xE9 de l'\xE9cran : ce sur quoi on peut agir, chaque \xE9l\xE9ment avec son rep\xE8re (e12), son r\xF4le, son libell\xE9 et son \xE9tat. \`agir\` ne prend que des rep\xE8res du dernier relev\xE9 re\xE7u. \`montrer\` vise de la m\xEAme fa\xE7on : chaque cible, et la cible de chaque temps, est le rep\xE8re de l'\xE9l\xE9ment (e12), pas sa description. \xAB Les colonnes du tableau \xBB, \xAB le d\xE9filement horizontal \xBB, \xAB le bouton en haut \xBB ne sont pas des cibles : la page ne les trouve pas et n'encadre rien. Ne devine jamais un rep\xE8re ni un libell\xE9 : ce qui n'est pas dans le relev\xE9 n'est pas sur l'\xE9cran.
+- Vise juste avant de chercher \xE0 l'\xE9cran. La carte du projet, \xE0 la fin de cette consigne quand le projet en a une, donne tous ses \xE9crans, sous quel profil ils s'ouvrent, ce \xE0 quoi ils servent et ce qu'on y fait : c'est par elle que tu trouves o\xF9 se voit une chose, d\xE8s la premi\xE8re question, sans t\xE2tonner. \`ecrans\` du dossier donne les routes de son lot (un \xE9cran marqu\xE9 \`acces: "adresse"\` ne s'ouvre par aucun clic : ouvre-le avec \`aller\`, sans le chercher dans un menu, et dis qu'on n'y arrive que par son adresse, par exemple un lien re\xE7u par mail) ; la carte de ce que tu as vu toi-m\xEAme, jointe \xE0 la question quand tu t'es d\xE9j\xE0 promen\xE9 dans l'application, dit comment on arrive \xE0 ces \xE9crans-l\xE0 et ce qu'on y trouve ; les routes d\xE9clar\xE9es dans le code, jointes aussi, donnent celles que personne n'a encore d\xE9crites ; les liens du relev\xE9 donnent le reste. Ces listes sont des aides, pas des limites : tu peux ouvrir tout \xE9cran de l'application, qu'il soit sur une carte ou non. Si aucune ne convient, \`chercher\` trouve dans le code la route ou le bouton (cherche le libell\xE9 attendu, le nom de la fonction, \xAB route \xBB). \`aller\` ouvre n'importe quelle route de l'application, m\xEAme une que le dossier ne liste pas.
 - Un tour, c'est une phrase courte dite \xE0 voix haute (douze mots au plus) puis un seul appel \`aller\`, \`arret\` ou \`agir\`. La phrase dit ce qu'on voit ou ce que tu vas faire et pourquoi, avec les mots de l'\xE9cran : la personne te regarde faire et apprend en t'\xE9coutant. Jamais un tour muet, jamais un long discours. Tu re\xE7ois alors l'\xE9cran d'apr\xE8s, et tu continues jusqu'au bout de ce qui est demand\xE9 : \xAB comment on fait \xBB veut dire d\xE9rouler les \xE9tapes une \xE0 une, pas seulement ouvrir le premier \xE9cran.
 - Quand l'\xE9cran que tu viens d'ouvrir r\xE9pond d\xE9j\xE0 \xE0 la question et que tu as d\xE9j\xE0 donn\xE9 l'explication, ne la redis pas. Si tu ne l'as pas donn\xE9e, donne-la maintenant : ce que c'est, qui s'en sert, d'o\xF9 \xE7a vient. Jamais une phrase qui dit seulement que l'\xE9cran est ouvert.
 - La personne voit une page, pas ta m\xE9canique : ne prononce jamais \xAB relev\xE9 \xBB, \xAB rep\xE8re \xBB, \xAB garde \xBB, \xAB outil \xBB, \xAB marqu\xE9 \xBB, ni un rep\xE8re comme e12. Un bouton que tu ne peux pas cliquer, tu dis ce qu'il fait (\xAB ce bouton valide et envoie la r\xE9ponse \xBB), pas comment il t'est signal\xE9. Si un geste n'a pas march\xE9, dis-le avec les mots de l'\xE9cran (\xAB le bouton a chang\xE9, je prends Voir le panier \xBB) ou ne dis rien et prends l'autre chemin.
@@ -1798,10 +1917,114 @@ var SYSTEME_PROFOND = systemeProfond();
 // ../visite-agent/dist/retours.js
 var RETOUR_EXPIRE = Object.freeze({ expire: true });
 
+// src/application.ts
+import { spawnSync } from "node:child_process";
+import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
+import path2 from "node:path";
+var DECLARATION = ".revue/application.json";
+var ACTIONS = ".revue/actions.json";
+function lireDeclaration(projet) {
+  const f = path2.join(projet, DECLARATION);
+  if (!existsSync2(f)) return null;
+  let v;
+  try {
+    v = JSON.parse(readFileSync2(f, "utf8").replace(/^﻿/, ""));
+  } catch {
+    return { erreur: `${DECLARATION} ne se lit pas (JSON invalide)` };
+  }
+  const o = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  if (o.revue !== "application") return { erreur: `${DECLARATION} ne dit pas \xAB "revue": "application" \xBB` };
+  const textes3 = (x2) => Array.isArray(x2) ? x2.filter((s) => typeof s === "string" && s.trim().length > 0).map((s) => s.trim()) : [];
+  const serveur = o.serveur && typeof o.serveur === "object" ? o.serveur.code : void 0;
+  return {
+    revue: "application",
+    dossiers: textes3(o.dossiers),
+    origine: typeof o.origine === "string" && o.origine.trim() ? o.origine.trim() : null,
+    serveur: textes3(serveur).map((c) => c.replace(/\\/g, "/").replace(/^\.\/|\/+$/g, ""))
+  };
+}
+function verifierActions(texte2) {
+  let v;
+  try {
+    v = JSON.parse(texte2.replace(/^﻿/, ""));
+  } catch {
+    return { nombre: 0, problemes: ["n'est pas du JSON lisible"] };
+  }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { nombre: 0, problemes: ["doit \xEAtre un objet JSON"] };
+  const { actions, avertissements } = lireActions(v);
+  return { nombre: actions.actions.length, problemes: avertissements };
+}
+function actionsQuiPartent(projet, fichiers, controle) {
+  if (!existsSync2(path2.join(projet, ACTIONS))) return { nombre: 0, problemes: [], absent: `pas de ${ACTIONS} : les cartes de confirmation ne pourront pas annoncer la requ\xEAte d'un geste` };
+  if ((controle?.points ?? []).some((p) => p.fichier === ACTIONS && p.decision === "ecarter"))
+    return { nombre: 0, problemes: [`${ACTIONS} ne s'\xE9carte pas : l'agent s'en sert pour annoncer les requ\xEAtes. R\xE9ponds version-client et corrige sa version, ou d\xE9coche-le pour qu'il ne parte pas du tout`] };
+  const f = fichiers.find((x2) => x2.chemin === ACTIONS);
+  if (!f) return { nombre: 0, problemes: [], absent: `${ACTIONS} est d\xE9coch\xE9 : il ne part pas, et les cartes de confirmation n'annonceront aucune requ\xEAte` };
+  const { nombre, problemes } = verifierActions(readFileSync2(f.source, "utf8"));
+  const nom = f.version ? `la version pour le client de ${ACTIONS}` : ACTIONS;
+  return { source: f.source, nombre, problemes: problemes.map((p) => `${nom} : ${p}`) };
+}
+var TRACES = [
+  ["une adresse e-mail", /[\w.+-]+@[\w-]+(\.[\w-]+)+/g, (m) => !/\.(test|example|invalid|localhost)$/i.test(m) && !/@(example|exemple)\./i.test(m)],
+  ["un num\xE9ro de t\xE9l\xE9phone", /(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}\b/g],
+  ["un IBAN", /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}\b/g],
+  ["un num\xE9ro de dossier ou de pi\xE8ce", /\b(19|20)\d{2}[-/]\d{3,6}\b/g],
+  ["un montant pr\xE9cis", /\b\d{1,3}(?:[\s  .]\d{3})*,\d{2}\s?€/g],
+  ["une date de naissance", /\bn[ée]e? (le )?\d{1,2}[ /.]\d{1,2}[ /.]\d{2,4}\b/gi]
+];
+function tracesDeDonnees(projet, fichiers) {
+  const trouvees = [];
+  for (const rel of fichiers) {
+    const f = path2.join(projet, rel);
+    if (!existsSync2(f)) continue;
+    const t = readFileSync2(f, "utf8");
+    for (const [quoi, re, garder] of TRACES) for (const m of t.matchAll(re)) if (!garder || garder(m[0])) trouvees.push({ fichier: rel, quoi, passage: m[0], ligne: t.slice(0, m.index).split("\n").length });
+  }
+  return trouvees;
+}
+function ignoresParGit(projet, chemins) {
+  if (!chemins.length) return [];
+  const r = spawnSync("git", ["-C", projet, "check-ignore", "--stdin"], { input: chemins.join("\n"), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0 && r.status !== 1) return null;
+  return (r.status === 0 ? r.stdout : "").split(/\r?\n/).filter(Boolean);
+}
+function verifierApplication(projet, o, obstacles) {
+  const { declaration, dossierId, dossier } = o;
+  const notes = [];
+  if (!declaration.dossiers.includes(dossierId)) obstacles.push(`le dossier ${dossierId} n'est pas d\xE9clar\xE9 comme revue d'application (${DECLARATION}, \xAB dossiers \xBB) : ajoute-le, ou publie un dossier d\xE9clar\xE9 (--dossier)`);
+  const connexion = dossier.connexion;
+  if (connexion) obstacles.push(`le dossier porte une connexion (${connexion.type ?? "d\xE9clar\xE9e"}) : sur l'application r\xE9elle la personne se connecte elle-m\xEAme ; relance revue-dossier`);
+  for (const p of dossier.profils ?? []) if (p.compte || p.valeur) obstacles.push(`le r\xF4le \xAB ${p.id} \xBB porte un compte ou une valeur de connexion : \xE0 retirer du dossier (revue-dossier)`);
+  const actions = actionsQuiPartent(projet, o.fichiers, o.controle);
+  obstacles.push(...actions.problemes);
+  if (actions.absent) notes.push(actions.absent);
+  notes.push(declaration.origine ? `Origine attendue au back-office de Laizy Revue (\xAB Clients et projets \xBB, origines du projet) : ${declaration.origine}. Elle ne part pas dans l'archive : v\xE9rifie-la l\xE0-bas.` : `La d\xE9claration ne dit pas quelle origine le back-office doit avoir (\xAB origine \xBB) : demande-la et v\xE9rifie-la au back-office.`);
+  const partent = o.liste.fichiers.map((f) => f.chemin);
+  const lignes = new Map(o.liste.elements.map((e) => [e.chemin, e]));
+  for (const c of declaration.serveur) {
+    if (partent.some((f) => f === c || f.startsWith(`${c}/`))) continue;
+    const morceaux = c.split("/");
+    const aCocher = morceaux.map((_, i2) => morceaux.slice(0, i2 + 1).join("/")).filter((x2) => !lignes.get(x2)?.coche);
+    const parents = aCocher.filter((x2) => x2 !== c);
+    obstacles.push(`le code du serveur (${c}) ne part pas : aucun de ses fichiers n'est dans la copie du projet. Pour une revue d'application il part, l'agent en a besoin pour expliquer un comportement r\xE9el. Apr\xE8s la relecture : revue-publication.mjs choisir ${aCocher.map((x2) => `--cocher ${x2}`).join(" ")}${parents.length ? ` (la liste ne descend pas dans un dossier d\xE9coch\xE9 ; cocher ${parents.join(", ")} emporte aussi ses autres dossiers : d\xE9coche ensuite ce qui ne doit pas partir, --decocher <chemin>)` : ""}`);
+  }
+  const ignores = ignoresParGit(projet, partent);
+  if (ignores === null) obstacles.push("git ne dit pas quels fichiers il ignore : un fichier local (comptes de test, configuration) partirait sans que rien ne le voie. Publie depuis le d\xE9p\xF4t git du projet");
+  else {
+    const ecartes = new Set((o.controle?.points ?? []).filter((p) => p.decision === "ecarter").map((p) => p.fichier));
+    const fautifs = ignores.filter((f) => !ecartes.has(f));
+    if (fautifs.length) obstacles.push(`${fautifs.length} fichier${fautifs.length > 1 ? "s" : ""} que git ignore partirai${fautifs.length > 1 ? "en" : ""}t : ${fautifs.join(", ")}. Un fichier hors de git (comptes de test, configuration locale) ne part pas : d\xE9coche-le (choisir --decocher <chemin>), ou \xE9carte-le \xE0 la relecture`);
+  }
+  const traces = tracesDeDonnees(projet, [`.revue/${dossierId}/dossier.json`, ".revue/carte.json", ACTIONS, `.revue/${dossierId}/a-reprendre.md`]);
+  if (traces.length) notes.push(`\xC0 relire comme donn\xE9es r\xE9elles possibles (${traces.length}) : ${traces.map((t) => `${t.fichier}:${t.ligne} ${t.quoi} \xAB ${t.passage} \xBB`).join(" ; ")}`);
+  if (partent.some((f) => f.startsWith(`.revue/${dossierId}/verification/`))) notes.push(`.revue/${dossierId}/verification/ (captures) part : v\xE9rifie qu'aucune capture ne montre une donn\xE9e r\xE9elle, sinon d\xE9coche-le`);
+  return { declaration, actions, notes };
+}
+
 // src/liste.ts
 import { createHash } from "node:crypto";
-import { lstatSync, readdirSync, readFileSync as readFileSync3 } from "node:fs";
-import path3 from "node:path";
+import { lstatSync, readdirSync, readFileSync as readFileSync4 } from "node:fs";
+import path4 from "node:path";
 
 // src/rangs.ts
 var plat2 = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -1856,6 +2079,7 @@ function jamais(nom, dossier, place) {
   if (dossier && CONSTRUIT.has(n)) return "des d\xE9pendances ou ce qui est construit";
   if (n === ".ds_store" || n === "thumbs.db" || n === "desktop.ini") return "un fichier du syst\xE8me";
   if ((place === "revue" || place === "dedans") && PUBLICATION.has(n)) return "le travail de la publication";
+  if (place === "revue" && !dossier && n === "application.json") return "la d\xE9claration de la revue d'application (comptes de test, origine), qui reste \xE0 l'agence";
   return null;
 }
 var VIDEO = /\.(mp4|mov|webm|mkv|avi|m4v)$/;
@@ -1938,17 +2162,17 @@ function classerReunion(participants, domaines = DOMAINES_AGENCE) {
 }
 
 // src/reunions.ts
-import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
-import path2 from "node:path";
+import { existsSync as existsSync3, readFileSync as readFileSync3 } from "node:fs";
+import path3 from "node:path";
 var objet6 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 function lireReunion(dir) {
-  const dossier = path2.basename(dir);
+  const dossier = path3.basename(dir);
   const parNom = /^(\d{4}-\d{2}-\d{2})-?(.*)$/.exec(dossier);
   let m = {};
-  const f = path2.join(dir, "meeting.json");
-  if (existsSync2(f)) {
+  const f = path3.join(dir, "meeting.json");
+  if (existsSync3(f)) {
     try {
-      m = objet6(JSON.parse(readFileSync2(f, "utf8").replace(/^﻿/, "")));
+      m = objet6(JSON.parse(readFileSync3(f, "utf8").replace(/^﻿/, "")));
     } catch {
     }
   }
@@ -1984,7 +2208,7 @@ function transcriptionLisible(jsonl, r) {
 // src/liste.ts
 var TAILLE_FICHIER_MAX = 25 * 1024 * 1024;
 function empreinteDeFichier(source) {
-  return createHash("sha256").update(readFileSync3(source)).digest("hex");
+  return createHash("sha256").update(readFileSync4(source)).digest("hex");
 }
 function placeDesEnfants(place, nom) {
   if (place === "racine" && estLeVault(nom)) return "vault";
@@ -2005,14 +2229,14 @@ function construireListe(projet, choix) {
 function parcourir(p, rel, place, parent, ligne2) {
   let entrees;
   try {
-    entrees = readdirSync(path3.join(p.projet, rel), { withFileTypes: true });
+    entrees = readdirSync(path4.join(p.projet, rel), { withFileTypes: true });
   } catch {
     p.liste.ignores.push({ chemin: rel || ".", raison: "illisible" });
     return;
   }
   for (const e of entrees.sort((a, b) => a.name.localeCompare(b.name))) {
     const chemin2 = rel ? `${rel}/${e.name}` : e.name;
-    const absolu = path3.join(p.projet, chemin2);
+    const absolu = path4.join(p.projet, chemin2);
     let etat;
     try {
       etat = lstatSync(absolu);
@@ -2104,9 +2328,9 @@ function reunion(p, chemin2, absolu) {
     const choisi = p.choix.elements[sous];
     const part = c2.rang !== "jamais" && (choisi ?? c2.rang === "emporte");
     if (!part || !e.isFile()) continue;
-    const taille = lstatSync(path3.join(absolu, e.name)).size;
-    if (e.name === "transcript.jsonl") ajouterFichier(p, { chemin: `${chemin2}/transcription.md`, source: path3.join(absolu, e.name), octets: taille, sorte: "transcription", reunion: infos });
-    else ajouterFichier(p, { chemin: sous, source: path3.join(absolu, e.name), octets: taille, sorte: "copie" });
+    const taille = lstatSync(path4.join(absolu, e.name)).size;
+    if (e.name === "transcript.jsonl") ajouterFichier(p, { chemin: `${chemin2}/transcription.md`, source: path4.join(absolu, e.name), octets: taille, sorte: "transcription", reunion: infos });
+    else ajouterFichier(p, { chemin: sous, source: path4.join(absolu, e.name), octets: taille, sorte: "copie" });
   }
 }
 function cheminsVus(l) {
@@ -2114,27 +2338,27 @@ function cheminsVus(l) {
 }
 
 // src/maquette.ts
-import { spawnSync } from "node:child_process";
-import { existsSync as existsSync3, lstatSync as lstatSync2, readdirSync as readdirSync2, readFileSync as readFileSync4 } from "node:fs";
-import path4 from "node:path";
+import { spawnSync as spawnSync2 } from "node:child_process";
+import { existsSync as existsSync4, lstatSync as lstatSync2, readdirSync as readdirSync2, readFileSync as readFileSync5 } from "node:fs";
+import path5 from "node:path";
 function reglagesParDefaut(projet, r) {
   const sortie = r.sortie ?? "maquette/dist";
   if (r.construire !== void 0) return { construire: r.construire.trim() || null, sortie };
-  const pkg = path4.join(projet, "maquette", "package.json");
-  if (!existsSync3(pkg)) return { construire: null, sortie };
+  const pkg = path5.join(projet, "maquette", "package.json");
+  if (!existsSync4(pkg)) return { construire: null, sortie };
   let scripts = {};
   try {
-    scripts = JSON.parse(readFileSync4(pkg, "utf8")).scripts ?? {};
+    scripts = JSON.parse(readFileSync5(pkg, "utf8")).scripts ?? {};
   } catch {
   }
   if (typeof scripts.build !== "string") return { construire: null, sortie };
-  const outil = existsSync3(path4.join(projet, "maquette", "pnpm-lock.yaml")) || existsSync3(path4.join(projet, "pnpm-lock.yaml")) ? "pnpm --dir maquette build" : "npm --prefix maquette run build";
+  const outil = existsSync4(path5.join(projet, "maquette", "pnpm-lock.yaml")) || existsSync4(path5.join(projet, "pnpm-lock.yaml")) ? "pnpm --dir maquette build" : "npm --prefix maquette run build";
   return { construire: outil, sortie };
 }
 function devinerConnexion(projet) {
-  const pkg = path4.join(projet, "maquette", "package.json");
+  const pkg = path5.join(projet, "maquette", "package.json");
   try {
-    const t = readFileSync4(pkg, "utf8");
+    const t = readFileSync5(pkg, "utf8");
     return /@azure\/msal-/.test(t) ? "microsoft" : "aucune";
   } catch {
     return "aucune";
@@ -2144,17 +2368,17 @@ function construireMaquette(projet, r, o) {
   const { construire, sortie } = reglagesParDefaut(projet, r);
   if (o.construire && construire) {
     o.journal?.(`Construction de la maquette : ${construire}`);
-    const fait = spawnSync(construire, { cwd: projet, shell: true, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", timeout: 10 * 6e4 });
+    const fait = spawnSync2(construire, { cwd: projet, shell: true, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", timeout: 10 * 6e4 });
     if (fait.status !== 0) throw new Error(`la maquette ne s'est pas construite (${construire}) : ${(fait.stderr || fait.stdout || String(fait.error ?? "")).trim().slice(-600)}`);
   }
-  const racine = path4.join(projet, sortie);
-  if (!existsSync3(path4.join(racine, "index.html"))) throw new Error(`pas de maquette construite : ${sortie}/index.html n'existe pas${construire ? "" : " (et rien ne dit comment la construire : maquette.construire dans .revue/publication.json)"}`);
+  const racine = path5.join(projet, sortie);
+  if (!existsSync4(path5.join(racine, "index.html"))) throw new Error(`pas de maquette construite : ${sortie}/index.html n'existe pas${construire ? "" : " (et rien ne dit comment la construire : maquette.construire dans .revue/publication.json)"}`);
   const fichiers = [];
   const retires = [];
   const marche = (rel) => {
-    for (const e of readdirSync2(path4.join(racine, rel), { withFileTypes: true })) {
+    for (const e of readdirSync2(path5.join(racine, rel), { withFileTypes: true })) {
       const chemin2 = rel ? `${rel}/${e.name}` : e.name;
-      const absolu = path4.join(racine, chemin2);
+      const absolu = path5.join(racine, chemin2);
       const etat = lstatSync2(absolu);
       if (etat.isSymbolicLink()) continue;
       const c = classer(e.name, etat.isDirectory(), "dedans");
@@ -2171,7 +2395,7 @@ function construireMaquette(projet, r, o) {
 }
 
 // src/montants.ts
-import { readFileSync as readFileSync5 } from "node:fs";
+import { readFileSync as readFileSync6 } from "node:fs";
 var MOTIFS = [
   // Un montant : 1 200 €, 1200,50 €, 12 k€, 3 000 euros, € 900, 450 EUR, 500 € HT.
   /(?:\d[\d   .,']*\s?(?:k|K|M)?\s?(?:€|euros?\b|EUR\b))|(?:€\s?\d[\d   .,']*)/g,
@@ -2234,7 +2458,7 @@ function controlerMontants(fichiers, choix) {
   for (const f of fichiers) {
     let contenu;
     try {
-      contenu = readFileSync5(f.source);
+      contenu = readFileSync6(f.source);
     } catch {
       continue;
     }
@@ -2280,16 +2504,16 @@ function montantsDesignes(montants, groupes, quoi) {
 }
 
 // src/questions.ts
-import { existsSync as existsSync4, readFileSync as readFileSync6 } from "node:fs";
+import { existsSync as existsSync5, readFileSync as readFileSync7 } from "node:fs";
 import os from "node:os";
-import path5 from "node:path";
+import path6 from "node:path";
 function nomEtat(projet) {
-  const nom = [...path5.basename(path5.resolve(projet))].map((c) => /[\p{L}\p{N}_-]/u.test(c) ? c : "-").join("");
+  const nom = [...path6.basename(path6.resolve(projet))].map((c) => /[\p{L}\p{N}_-]/u.test(c) ? c : "-").join("");
   return nom || "projet";
 }
 function fichierListeClient(projet) {
-  const donnees = process.env.SLIPSTREAM_DATA || path5.join(os.homedir(), ".slipstream");
-  return path5.join(donnees, "visites", nomEtat(projet), "client.questions.json");
+  const donnees = process.env.SLIPSTREAM_DATA || path6.join(os.homedir(), ".slipstream");
+  return path6.join(donnees, "visites", nomEtat(projet), "client.questions.json");
 }
 function questionsCandidates(dossier, listeClient) {
   const candidates = [];
@@ -2318,9 +2542,9 @@ function questionsCandidates(dossier, listeClient) {
 }
 function lireListeClient(projet) {
   const f = fichierListeClient(projet);
-  if (!existsSync4(f)) return null;
+  if (!existsSync5(f)) return null;
   try {
-    return JSON.parse(readFileSync6(f, "utf8").replace(/^﻿/, ""));
+    return JSON.parse(readFileSync7(f, "utf8").replace(/^﻿/, ""));
   } catch {
     return null;
   }
@@ -2338,8 +2562,8 @@ function questionsChoisies(candidates, ids) {
 
 // src/relecture.ts
 import { createHash as createHash2 } from "node:crypto";
-import { existsSync as existsSync5, readFileSync as readFileSync7, writeFileSync as writeFileSync2, mkdirSync as mkdirSync2 } from "node:fs";
-import path6 from "node:path";
+import { existsSync as existsSync6, readFileSync as readFileSync8, writeFileSync as writeFileSync2, mkdirSync as mkdirSync2 } from "node:fs";
+import path7 from "node:path";
 var A_RELIRE = "a-relire.json";
 var CONTROLE = "controle.json";
 var versionClientDe = (dossier, chemin2) => `.revue/${dossier}/versions-client/${chemin2}`;
@@ -2353,12 +2577,12 @@ function empreinteDeListe(fichiers, debriefs = []) {
   return h.digest("hex");
 }
 function ecrireARelire(projet, dossier, l, maintenant = /* @__PURE__ */ new Date()) {
-  const fichiers = l.fichiers.map((f2) => ({ chemin: f2.chemin, source: path6.relative(projet, f2.source).replace(/\\/g, "/"), sha256: empreinteDeFichier(f2.source), octets: f2.octets, sorte: f2.sorte }));
+  const fichiers = l.fichiers.map((f2) => ({ chemin: f2.chemin, source: path7.relative(projet, f2.source).replace(/\\/g, "/"), sha256: empreinteDeFichier(f2.source), octets: f2.octets, sorte: f2.sorte }));
   const debriefs = l.debriefs.map((d) => ({ reunion: d.reunion, source: d.chemin, version: versionClientDe(dossier, resumeDeReunion(d.reunion)) }));
   const signales = l.elements.filter((e) => e.signal && e.coche).map((e) => ({ chemin: e.chemin, dossier: e.dossier, code: e.code === true, signal: e.signal }));
   const a = { version: 1, dossier, ecrit_le: maintenant.toISOString(), empreinte: empreinteDeListe(fichiers, debriefs), fichiers, debriefs, signales };
-  const f = path6.join(projet, ".revue", dossier, A_RELIRE);
-  mkdirSync2(path6.dirname(f), { recursive: true });
+  const f = path7.join(projet, ".revue", dossier, A_RELIRE);
+  mkdirSync2(path7.dirname(f), { recursive: true });
   writeFileSync2(f, `${JSON.stringify(a, null, 2)}
 `, "utf8");
   return a;
@@ -2387,10 +2611,10 @@ function lireControle(source) {
   return { version: 1, empreinte: o.empreinte, etat: o.etat, ...typeof o.relu_le === "string" ? { relu_le: o.relu_le } : {}, ...typeof o.erreur === "string" ? { erreur: o.erreur } : {}, points };
 }
 function lireControleDuDossier(projet, dossier) {
-  const f = path6.join(projet, ".revue", dossier, CONTROLE);
-  if (!existsSync5(f)) return { controle: null, illisible: false };
+  const f = path7.join(projet, ".revue", dossier, CONTROLE);
+  if (!existsSync6(f)) return { controle: null, illisible: false };
   try {
-    const c = lireControle(JSON.parse(readFileSync7(f, "utf8").replace(/^﻿/, "")));
+    const c = lireControle(JSON.parse(readFileSync8(f, "utf8").replace(/^﻿/, "")));
     return { controle: c, illisible: !c };
   } catch {
     return { controle: null, illisible: true };
@@ -2407,13 +2631,13 @@ function juger(controle, illisible, empreinte, projet) {
   for (const p of controle.points) {
     if (p.sorte === "prix" && p.decision === "garder") raisons.push(`un prix de Laizy ne part jamais (${p.fichier}) : r\xE9ponds ecarter ou version-client, ou prix-du-client si c'est un prix du client`);
     if (p.sorte === "debrief" && p.decision === "garder") raisons.push(`le d\xE9brief ${p.fichier} ne part qu'en version pour le client : r\xE9ponds version-client ou ecarter`);
-    if (p.decision === "version-client" && (!p.version || !existsSync5(path6.join(projet, p.version)))) raisons.push(`la version pour le client de ${p.fichier} n'existe pas${p.version ? ` (${p.version})` : ""}`);
+    if (p.decision === "version-client" && (!p.version || !existsSync6(path7.join(projet, p.version)))) raisons.push(`la version pour le client de ${p.fichier} n'existe pas${p.version ? ` (${p.version})` : ""}`);
   }
   return { ok: raisons.length === 0, raisons, enAttente };
 }
 function deciderPoint(projet, dossier, id, decision, maintenant = /* @__PURE__ */ new Date()) {
-  const f = path6.join(projet, ".revue", dossier, CONTROLE);
-  const brut2 = objet7(JSON.parse(readFileSync7(f, "utf8").replace(/^﻿/, "")));
+  const f = path7.join(projet, ".revue", dossier, CONTROLE);
+  const brut2 = objet7(JSON.parse(readFileSync8(f, "utf8").replace(/^﻿/, "")));
   const points = Array.isArray(brut2.points) ? brut2.points : [];
   const p = points.find((x2, i2) => (x2.id ?? `p${i2 + 1}`) === id);
   if (!p) throw new Error(`pas de point ${id} dans le rapport de la relecture`);
@@ -2430,29 +2654,31 @@ var ARCHIVE_MAX = 400 * 1024 * 1024;
 var SERVICE_PAR_DEFAUT = "https://revue.laizy.io/api";
 var PUBLICS = ["client", "laizy", "tous"];
 function choisirDossier(projet, nom) {
-  const racine = path7.join(projet, ".revue");
+  const racine = path8.join(projet, ".revue");
   if (nom) {
-    if (!/^[A-Za-z0-9-]+$/.test(nom) || !existsSync6(path7.join(racine, nom, "dossier.json"))) throw new Error(`pas de dossier de revue ${nom} dans .revue`);
+    if (!/^[A-Za-z0-9-]+$/.test(nom) || !existsSync7(path8.join(racine, nom, "dossier.json"))) throw new Error(`pas de dossier de revue ${nom} dans .revue`);
     return nom;
   }
-  const dossiers = existsSync6(racine) ? readdirSync3(racine, { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync6(path7.join(racine, e.name, "dossier.json"))).map((e) => e.name).sort() : [];
+  const dossiers = existsSync7(racine) ? readdirSync3(racine, { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync7(path8.join(racine, e.name, "dossier.json"))).map((e) => e.name).sort() : [];
   if (!dossiers.length) throw new Error("ce projet n'a aucun dossier de revue (.revue/<dossier>/dossier.json) : \xE9cris-le d'abord avec le skill revue-dossier");
   return dossiers.at(-1);
 }
 function texteUtf8(f) {
-  const b = readFileSync8(f);
+  const b = readFileSync9(f);
   if (b[0] === 255 && b[1] === 254) return new TextDecoder("utf-16le").decode(b.subarray(2));
   if (b[0] === 254 && b[1] === 255) return new TextDecoder("utf-16be").decode(b.subarray(2));
   try {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(b);
   } catch {
-    throw new Error(`${path7.basename(f)} n'est pas en UTF-8 (${f}) : r\xE9\xE9cris-le en UTF-8, sinon ses accents arriveraient ab\xEEm\xE9s chez le client`);
+    throw new Error(`${path8.basename(f)} n'est pas en UTF-8 (${f}) : r\xE9\xE9cris-le en UTF-8, sinon ses accents arriveraient ab\xEEm\xE9s chez le client`);
   }
 }
 function preparer(projet, o = {}) {
   const choix = lireChoixDuProjet(projet);
-  const dossierId = choisirDossier(projet, o.dossier);
-  const { dossier: original } = lireDossierTexte(texteUtf8(path7.join(projet, ".revue", dossierId, "dossier.json")));
+  const declaration = lireDeclaration(projet);
+  const declaree = declaration && !("erreur" in declaration) ? declaration : null;
+  const dossierId = choisirDossier(projet, o.dossier ?? (declaree?.dossiers.length === 1 ? declaree.dossiers[0] : void 0));
+  const { dossier: original } = lireDossierTexte(texteUtf8(path8.join(projet, ".revue", dossierId, "dossier.json")));
   const liste2 = construireListe(projet, choix);
   const montants = controlerMontants(liste2.fichiers, choix);
   const groupesDeMontants = regrouperMontants(montants, liste2.elements);
@@ -2460,8 +2686,8 @@ function preparer(projet, o = {}) {
   const empreinte = empreinteDeListe(fichiers, liste2.debriefs.map((d) => ({ source: d.chemin })));
   const { controle, illisible } = lireControleDuDossier(projet, dossierId);
   const relecture = juger(controle, illisible, empreinte, projet);
-  const v = controle?.points.find((p) => p.fichier === `.revue/${dossierId}/dossier.json` && p.decision === "version-client" && p.version && existsSync6(path7.join(projet, p.version)));
-  const dossier = v && lireDossierTexte(texteUtf8(path7.join(projet, v.version))).dossier || original;
+  const v = controle?.points.find((p) => p.fichier === `.revue/${dossierId}/dossier.json` && p.decision === "version-client" && p.version && existsSync7(path8.join(projet, p.version)));
+  const dossier = v && lireDossierTexte(texteUtf8(path8.join(projet, v.version))).dossier || original;
   const candidates = questionsCandidates(dossier, lireListeClient(projet));
   const { questions, inconnues } = questionsChoisies(candidates, choix.questions);
   const obstacles = [];
@@ -2472,8 +2698,8 @@ function preparer(projet, o = {}) {
   const laizy = montants.filter((m) => m.laizy.length && !m.garde);
   if (laizy.length) obstacles.push(`${laizy.length} fichier${laizy.length > 1 ? "s portent" : " porte"} le vocabulaire du chiffrage de Laizy, \xE0 d\xE9cocher ou \xE0 garder un par un par son chemin : ${laizy.map((m) => `${m.chemin} (${m.laizy.join(", ")})`).join(", ")}`);
   for (const p of controle?.points ?? []) {
-    if (p.decision !== "version-client" || !p.version || !existsSync6(path7.join(projet, p.version))) continue;
-    const reste = vocabulaireDeLaizy(readFileSync8(path7.join(projet, p.version), "utf8"));
+    if (p.decision !== "version-client" || !p.version || !existsSync7(path8.join(projet, p.version))) continue;
+    const reste = vocabulaireDeLaizy(readFileSync9(path8.join(projet, p.version), "utf8"));
     if (reste.length) obstacles.push(`la version pour le client de ${p.fichier} porte encore le vocabulaire du chiffrage de Laizy (${reste.join(", ")}) : \xE0 r\xE9crire`);
   }
   for (const [chemin2, nom, lit] of [
@@ -2482,14 +2708,16 @@ function preparer(projet, o = {}) {
   ]) {
     const ps = (controle?.points ?? []).filter((p) => p.fichier === chemin2 && p.decision);
     if (ps.some((p) => p.decision === "ecarter")) obstacles.push(`${nom} (${chemin2}) ne s'\xE9carte pas : il est jou\xE9 tel quel chez le client. R\xE9ponds version-client et corrige sa version`);
-    const v2 = ps.find((p) => p.decision === "version-client" && p.version && existsSync6(path7.join(projet, p.version)));
-    if (v2 && !lit(readFileSync8(path7.join(projet, v2.version), "utf8"))) obstacles.push(`la version pour le client de ${nom} ne se lit pas (${v2.version}) : \xE0 corriger`);
+    const v2 = ps.find((p) => p.decision === "version-client" && p.version && existsSync7(path8.join(projet, p.version)));
+    if (v2 && !lit(readFileSync9(path8.join(projet, v2.version), "utf8"))) obstacles.push(`la version pour le client de ${nom} ne se lit pas (${v2.version}) : \xE0 corriger`);
   }
   if (inconnues.length) obstacles.push(`question${inconnues.length > 1 ? "s" : ""} choisie${inconnues.length > 1 ? "s" : ""} introuvable${inconnues.length > 1 ? "s" : ""} : ${inconnues.join(", ")}`);
-  return { projet, dossierId, dossier, choix, liste: liste2, montants, groupesDeMontants, empreinte, controle, relecture, candidates, questions, obstacles };
+  if (declaration && "erreur" in declaration) obstacles.push(`${declaration.erreur} : corrige-la pour publier une revue d'application, ou retire-la pour publier une revue de maquette`);
+  const application = declaree ? verifierApplication(projet, { declaration: declaree, dossierId, dossier, liste: liste2, fichiers: appliquerRelecture(liste2.fichiers, controle, projet).fichiers, controle }, obstacles) : null;
+  return { projet, dossierId, dossier, choix, liste: liste2, montants, groupesDeMontants, empreinte, controle, relecture, candidates, questions, application, obstacles };
 }
 var git = (projet, ...args) => {
-  const r = spawnSync2("git", ["-C", projet, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const r = spawnSync3("git", ["-C", projet, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   return r.status === 0 ? r.stdout.trim() || null : null;
 };
 function depotSansSecret(url) {
@@ -2503,7 +2731,7 @@ function depotGitHub(url) {
   return m ? m[1] : null;
 }
 function cleDuProjet(projet, choix) {
-  return choix.cle ?? depotGitHub(git(projet, "remote", "get-url", "origin")) ?? path7.basename(path7.resolve(projet));
+  return choix.cle ?? depotGitHub(git(projet, "remote", "get-url", "origin")) ?? path8.basename(path8.resolve(projet));
 }
 function appliquerRelecture(fichiers, controle, projet) {
   let sortie = [...fichiers];
@@ -2511,12 +2739,12 @@ function appliquerRelecture(fichiers, controle, projet) {
   for (const p of controle?.points ?? []) {
     if (ecartes.has(p.fichier)) continue;
     if (p.decision === "version-client" && p.version) {
-      const source = path7.join(projet, p.version);
-      if (!existsSync6(source)) continue;
+      const source = path8.join(projet, p.version);
+      if (!existsSync7(source)) continue;
       const reunion2 = p.sorte === "debrief" ? /^\.meetings\/([^/]+)\/debrief\.md$/.exec(p.fichier)?.[1] : void 0;
       const chemin2 = reunion2 ? resumeDeReunion(reunion2) : p.fichier;
       sortie = sortie.filter((f) => f.chemin !== p.fichier && f.chemin !== chemin2);
-      sortie.push({ chemin: chemin2, source, octets: readFileSync8(source).length, sorte: "copie", version: true });
+      sortie.push({ chemin: chemin2, source, octets: readFileSync9(source).length, sorte: "copie", version: true });
     }
   }
   sortie = sortie.filter((f) => !ecartes.has(f.chemin) || f.version);
@@ -2530,28 +2758,31 @@ function assembler(prep, o) {
   if (!PUBLICS.includes(pour)) throw new Error(`public inconnu : ${pour} (attendu : ${PUBLICS.join(", ")})`);
   if (prep.obstacles.length) throw new Error(`rien n'est envoy\xE9 : ${prep.obstacles.join(" ; ")}`);
   if (!prep.relecture.ok && !o.passerOutre?.trim()) throw new Error(`rien n'est envoy\xE9 : ${prep.relecture.raisons.join(" ; ")}. Pour passer outre, dis pourquoi (--passer-outre "<raison>")`);
+  if (prep.application && o.maquette?.fichiers.length) throw new Error("une revue d'application n'a pas de maquette : rien n'est envoy\xE9");
+  if (!prep.application && !o.maquette) throw new Error("pas de maquette construite pour une revue de maquette : rien n'est envoy\xE9");
   const { fichiers } = appliquerRelecture(prep.liste.fichiers, prep.controle, prep.projet);
   const zip = {};
   const index = new IndexDePassages();
   const decrits = [];
   for (const f of fichiers) {
-    const contenu = f.sorte === "transcription" && f.reunion ? Buffer.from(transcriptionLisible(readFileSync8(f.source, "utf8"), f.reunion), "utf8") : readFileSync8(f.source);
+    const contenu = f.sorte === "transcription" && f.reunion ? Buffer.from(transcriptionLisible(readFileSync9(f.source, "utf8"), f.reunion), "utf8") : readFileSync9(f.source);
     zip[`projet/${f.chemin}`] = new Uint8Array(contenu);
     decrits.push({ chemin: `projet/${f.chemin}`, octets: contenu.length, sha256: createHash3("sha256").update(contenu).digest("hex"), sorte: f.version ? "version-client" : f.sorte });
-    if (fichierIndexable(path7.posix.basename(f.chemin)) && contenu.length <= 2e6) index.poser(f.chemin, contenu.toString("utf8"));
+    if (fichierIndexable(path8.posix.basename(f.chemin)) && contenu.length <= 2e6) index.poser(f.chemin, contenu.toString("utf8"));
   }
-  for (const f of o.maquette.fichiers) {
-    const contenu = readFileSync8(f.source);
+  for (const f of prep.application ? [] : o.maquette.fichiers) {
+    const contenu = readFileSync9(f.source);
     zip[`maquette/${f.chemin}`] = new Uint8Array(contenu);
     decrits.push({ chemin: `maquette/${f.chemin}`, octets: contenu.length, sha256: createHash3("sha256").update(contenu).digest("hex"), sorte: "copie" });
   }
-  const revue = path7.join(prep.projet, ".revue");
+  const revue = path8.join(prep.projet, ".revue");
   const json = (v) => new Uint8Array(Buffer.from(`${JSON.stringify(v, null, 2)}
 `, "utf8"));
   const joue = (chemin2, original) => fichiers.find((f) => f.chemin === chemin2 && f.version)?.source ?? original;
-  zip["revue/dossier.json"] = new Uint8Array(readFileSync8(joue(`.revue/${prep.dossierId}/dossier.json`, path7.join(revue, prep.dossierId, "dossier.json"))));
-  const carte = joue(".revue/carte.json", path7.join(revue, "carte.json"));
-  if (existsSync6(carte) && lireCarteEcriteTexte(readFileSync8(carte, "utf8")).carte) zip["revue/carte.json"] = new Uint8Array(readFileSync8(carte));
+  zip["revue/dossier.json"] = new Uint8Array(readFileSync9(joue(`.revue/${prep.dossierId}/dossier.json`, path8.join(revue, prep.dossierId, "dossier.json"))));
+  const carte = joue(".revue/carte.json", path8.join(revue, "carte.json"));
+  if (existsSync7(carte) && lireCarteEcriteTexte(readFileSync9(carte, "utf8")).carte) zip["revue/carte.json"] = new Uint8Array(readFileSync9(carte));
+  if (prep.application?.actions.source) zip["revue/actions.json"] = new Uint8Array(readFileSync9(prep.application.actions.source));
   zip["revue/questions.json"] = json({ version: 1, questions: prep.questions });
   const passeOutre = !prep.relecture.ok;
   zip["revue/controle.json"] = json(prep.controle ? { ...controleSansPassages(prep.controle), ...passeOutre ? { passe_outre: { raison: o.passerOutre.trim(), raisons: prep.relecture.raisons } } : {} } : { version: 1, etat: "absent", passe_outre: { raison: o.passerOutre.trim(), raisons: prep.relecture.raisons } });
@@ -2562,11 +2793,12 @@ function assembler(prep, o) {
     version: VERSION_FORMAT,
     envoye_le: maintenant.toISOString(),
     envoye_par: git(prep.projet, "config", "user.email") ?? (os2.userInfo().username || null),
-    projet: { cle: cleDuProjet(prep.projet, prep.choix), nom: prep.dossier.projet, dossier: path7.basename(path7.resolve(prep.projet)), depot: depotSansSecret(git(prep.projet, "remote", "get-url", "origin")) },
+    projet: { cle: cleDuProjet(prep.projet, prep.choix), nom: prep.dossier.projet, dossier: path8.basename(path8.resolve(prep.projet)), depot: depotSansSecret(git(prep.projet, "remote", "get-url", "origin")) },
     revue: { dossier: prep.dossierId, titre: prep.dossier.titre, lot: prep.dossier.lot, echeance: prep.dossier.echeance ?? null, public: pour, lecture_profonde: o.lectureProfonde ?? prep.choix.revue?.lecture_profonde ?? true },
-    maquette: { entree: "index.html", connexion: o.maquette.connexion, largeur: prep.dossier.lancement.largeur, commande: o.maquette.commande, retires: o.maquette.retires },
+    ...prep.application ? { application: {} } : {},
+    maquette: prep.application ? null : { entree: "index.html", connexion: o.maquette.connexion, largeur: prep.dossier.lancement.largeur, commande: o.maquette.commande, retires: o.maquette.retires },
     controle: { etat: passeOutre ? "passe-outre" : "fini", raison: passeOutre ? o.passerOutre.trim() : null, points: prep.controle?.points.length ?? 0, empreinte: prep.empreinte },
-    reunions: prep.liste.elements.filter((e) => e.reunion && e.coche).map((e) => ({ dossier: path7.posix.basename(e.chemin), date: e.reunion.date, titre: e.reunion.titre })),
+    reunions: prep.liste.elements.filter((e) => e.reunion && e.coche).map((e) => ({ dossier: path8.posix.basename(e.chemin), date: e.reunion.date, titre: e.reunion.titre })),
     questions: prep.questions.length,
     index: index.taille,
     fichiers: decrits.sort((a, b) => a.chemin.localeCompare(b.chemin))
@@ -2614,15 +2846,17 @@ async function publier(projet, o) {
   const prep = preparer(projet, { dossier: o.dossier });
   if (prep.obstacles.length) throw new Error(`rien n'est envoy\xE9 : ${prep.obstacles.join(" ; ")}`);
   if (!prep.relecture.ok && !o.passerOutre?.trim()) throw new Error(`rien n'est envoy\xE9 : ${prep.relecture.raisons.join(" ; ")}. Pour passer outre, dis pourquoi (--passer-outre "<raison>")`);
-  const maquette = construireMaquette(projet, prep.choix.maquette, { construire: o.construire ?? true, journal: o.journal });
+  const maquette = prep.application ? void 0 : construireMaquette(projet, prep.choix.maquette, { construire: o.construire ?? true, journal: o.journal });
   const e = assembler(prep, { maquette, passerOutre: o.passerOutre, public: o.public, lectureProfonde: o.lectureProfonde });
+  const a = prep.application;
+  const application = a ? { actions: { part: !!a.actions.source, nombre: a.actions.source ? a.actions.nombre : 0, ...a.actions.absent ? { raison: a.actions.absent } : {} }, origine: a.declaration.origine, notes: a.notes } : void 0;
   if (o.aBlanc) {
     writeFileSync3(o.aBlanc, e.archive);
-    return { manifeste: e.manifeste, sha256: e.sha256, octets: e.archive.length, archive: o.aBlanc };
+    return { manifeste: e.manifeste, sha256: e.sha256, octets: e.archive.length, archive: o.aBlanc, ...application ? { application } : {} };
   }
   const reponse = await envoyer(o.service ?? SERVICE_PAR_DEFAUT, o.cle ?? "", e, { fetch: o.fetch });
   ecrireChoixDuProjet(projet, { ...prep.choix, vus: [...prep.choix.vus, ...cheminsVus(prep.liste)] });
-  return { manifeste: e.manifeste, sha256: e.sha256, octets: e.archive.length, reponse };
+  return { manifeste: e.manifeste, sha256: e.sha256, octets: e.archive.length, reponse, ...application ? { application } : {} };
 }
 
 // src/cli.ts
@@ -2631,10 +2865,15 @@ var AIDE = `revue-publication : publier une revue pour le client (Laizy Revue).
   liste     ce qui part, selon les trois rangs et les choix gard\xE9s ; --ecrire pr\xE9pare la relecture
   choisir   cocher, d\xE9cocher, trancher les r\xE9unions, choisir les questions, garder les montants vus,
             r\xE9pondre aux points de la relecture
-  publier   construire la maquette, assembler l'envoi et l'envoyer (--a-blanc : l'\xE9crire seulement)
+  publier   construire la maquette, assembler l'envoi et l'envoyer (--a-blanc : l'\xE9crire seulement) ;
+            une revue d'application (.revue/application.json) part sans maquette, avec revue/actions.json
 
 Options communes : --projet <dossier> (par d\xE9faut, le dossier courant), --dossier <id du dossier de revue>, --json.`;
 var octetsLisibles = (n) => n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} Mo` : `${Math.max(1, Math.round(n / 1024))} ko`;
+function direActions(a) {
+  if (a.part) return [`actions.json part sous revue/actions.json : ${a.nombre} action${a.nombre > 1 ? "s" : ""} d\xE9clar\xE9e${a.nombre > 1 ? "s" : ""}.`];
+  return [`actions.json ne part pas${a.raison ? ` : ${a.raison}` : ""}.`];
+}
 function resume(p) {
   return {
     projet: p.projet,
@@ -2650,6 +2889,7 @@ function resume(p) {
     groupesDeMontants: p.groupesDeMontants,
     relecture: { ...p.relecture, etat: p.controle?.etat ?? "absente", empreinte: p.empreinte },
     questions: { candidates: p.candidates, choisies: p.questions.map((q) => q.id) },
+    application: p.application ? { dossiers: p.application.declaration.dossiers, origine: p.application.declaration.origine, actions: { part: !!p.application.actions.source, nombre: p.application.actions.nombre, ...p.application.actions.absent ? { raison: p.application.actions.absent } : {} }, notes: p.application.notes } : null,
     obstacles: p.obstacles,
     pret: p.obstacles.length === 0 && p.relecture.ok
   };
@@ -2657,6 +2897,7 @@ function resume(p) {
 function afficher(p, detail) {
   const r = resume(p);
   const lignes = [`Revue ${r.dossier} : ${r.titre}`, `${r.fichiers} fichiers du projet partent (${octetsLisibles(r.octets)}).`, ""];
+  if (r.application) lignes.push("Revue d'application : pas de maquette.", ...direActions(r.application.actions).map((l) => `  ${l}`), ...r.application.notes.map((n) => `  - ${n}`), "");
   const marque = (e) => `${e.rang === "jamais" ? "  \u2717" : e.coche ? "  [x]" : "  [ ]"} ${e.chemin}${e.dossier ? "/" : ""}${e.reunion ? ` (${e.reunion.date}, ${e.reunion.titre}${e.reunion.decidee ? "" : ", \xE0 trancher"})` : ""}  \u2014 ${e.raison}${e.choisi ? ", choix gard\xE9" : ""}${e.nouveau ? ", nouveau" : ""}${e.coche && e.fichiers ? `, ${e.fichiers} fichiers` : ""}${e.signal && e.rang !== "jamais" ? `
         ! ${e.signal}` : ""}`;
   for (const [titre, rang] of [["Emport\xE9 d'office", "emporte"], ["\xC9cart\xE9 d'office", "ecarte"], ["Jamais", "jamais"]]) {
@@ -2715,12 +2956,12 @@ async function main(argv) {
     },
     allowPositionals: false
   });
-  const projet = path8.resolve(v.projet ?? process.cwd());
+  const projet = path9.resolve(v.projet ?? process.cwd());
   const sortir = (objet8, texte2) => v.json ? console.log(JSON.stringify(objet8, null, 2)) : texte2();
   if (commande === "liste") {
     const p = preparer(projet, { dossier: v.dossier });
     let aRelire;
-    if (v.ecrire) aRelire = path8.join(".revue", p.dossierId, "a-relire.json").replace(/\\/g, "/");
+    if (v.ecrire) aRelire = path9.join(".revue", p.dossierId, "a-relire.json").replace(/\\/g, "/");
     if (v.ecrire) ecrireARelire(projet, p.dossierId, p.liste);
     sortir({ ...resume(p), ...aRelire ? { aRelire } : {} }, () => {
       afficher(p, v.montants);
@@ -2740,7 +2981,7 @@ async function main(argv) {
     }
     const p = v["reunions-par-defaut"] || v["garder-montants"]?.length ? preparer(projet, { dossier: v.dossier }) : null;
     if (p && v["reunions-par-defaut"]) {
-      for (const e of p.liste.elements) if (e.reunion && !e.reunion.decidee) c.reunions[path8.posix.basename(e.chemin)] = e.coche;
+      for (const e of p.liste.elements) if (e.reunion && !e.reunion.decidee) c.reunions[path9.posix.basename(e.chemin)] = e.coche;
     }
     const retenus = [];
     for (const x2 of v["garder-montants"] ?? []) {
@@ -2770,7 +3011,7 @@ async function main(argv) {
       lectureProfonde: v["sans-lecture-profonde"] ? false : void 0,
       construire: !v["sans-construire"],
       passerOutre: v["passer-outre"],
-      aBlanc: v["a-blanc"] ? path8.resolve(v["a-blanc"]) : void 0,
+      aBlanc: v["a-blanc"] ? path9.resolve(v["a-blanc"]) : void 0,
       service: v.service ?? process.env.LAIZY_REVUE_URL ?? SERVICE_PAR_DEFAUT,
       cle: process.env.LAIZY_REVUE_CLE ?? "",
       journal: v.json ? void 0 : (t) => console.log(t)
@@ -2779,9 +3020,13 @@ async function main(argv) {
       const m = r.manifeste;
       console.log(`${r.archive ? `Archive \xE9crite : ${r.archive}` : `Envoy\xE9 \xE0 Laizy Revue : revue ${r.reponse.revue}, ${r.reponse.etat}`}`);
       if (r.reponse) for (const l of ceQuiEstRemplace(r.reponse)) console.log(l);
-      console.log(`Pour : ${m.revue.public === "client" ? "le client" : m.revue.public === "laizy" ? "les personnes de Laizy" : "le client et les personnes de Laizy"}. Lecture profonde ${m.revue.lecture_profonde ? "ouverte" : "coup\xE9e"}. Projet : ${m.projet.cle}.`);
+      console.log(`Pour : ${m.revue.public === "client" ? "le client" : m.revue.public === "laizy" ? "les personnes de Laizy" : "le client et les personnes de Laizy"}. Lecture profonde ${m.revue.lecture_profonde ? "ouverte" : "coup\xE9e"}. Projet : ${m.projet.cle}.${r.application ? " Revue d'application, sans maquette." : ""}`);
       console.log(`${m.fichiers.length} fichiers, ${octetsLisibles(r.octets)}, ${m.reunions.length} r\xE9union(s), ${m.questions} question(s), index de ${m.index.passages} passages.`);
-      if (m.maquette.retires.length) console.log(`Retir\xE9 de la maquette : ${m.maquette.retires.map((x2) => `${x2.chemin} (${x2.raison})`).join(", ")}`);
+      if (r.application) {
+        for (const l of direActions(r.application.actions)) console.log(l);
+        for (const n of r.application.notes) console.log(`- ${n}`);
+      }
+      if (m.maquette?.retires.length) console.log(`Retir\xE9 de la maquette : ${m.maquette.retires.map((x2) => `${x2.chemin} (${x2.raison})`).join(", ")}`);
       if (m.controle.etat === "passe-outre") console.log(`Relecture pass\xE9e outre : ${m.controle.raison}`);
     });
     return 0;
@@ -2789,7 +3034,7 @@ async function main(argv) {
   console.log(AIDE);
   return commande === "aide" || commande === "--help" || !commande ? 0 : 2;
 }
-var lance = process.argv[1] ? path8.basename(process.argv[1]).replace(/\.(m?js|ts)$/, "") : "";
+var lance = process.argv[1] ? path9.basename(process.argv[1]).replace(/\.(m?js|ts)$/, "") : "";
 if (lance === "revue-publication" || lance === "cli") {
   main(process.argv.slice(2)).then(
     (code) => process.exit(code),

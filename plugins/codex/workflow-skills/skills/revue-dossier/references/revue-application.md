@@ -7,7 +7,7 @@ Since 9 December 2026, Laizy Revue can play a review on the client's real applic
 | | Mockup review | Application review |
 |---|---|---|
 | Where the stops play | the mockup, built and sent in the archive | the client's application, at the origin declared in the Laizy Revue back-office |
-| Who is logged in | the dossier's `connexion` switches profile | the person, under their own account; the dossier has **no** `connexion` |
+| Who is logged in | the dossier's `connexion` switches profile | the person, under their own account; the dossier has no `connexion`, or `connexion: { "type": "personne" }` |
 | Profiles | personas, each with a connection value | **roles**; the agent never switches account; the stops of the other roles are listed apart |
 | Targets | anything the page shows | only what the application writes itself (§9.1) |
 | Survey and verification | on the mockup | **only** on an environment without real data: the project's sandbox, or the app run locally with test accounts |
@@ -55,7 +55,7 @@ An application review is said once, in the declaration, not guessed again on eve
 
 - **`donnees`**: `reelles` means the address shows real data; nothing is surveyed or verified there, and the scripts refuse it. `mixtes` (a machine that hosts a sandbox next to real studies) is allowed only with the accounts declared on that environment itself. An address that is in no environment is refused too: declare it first.
 - **A declaration that does not read stops everything.** A wrong value (`"réelles"` with an accent, a misspelt key), a missing field or a secret written in it: every script stops with its errors, before opening a page or logging in. A broken declaration never counts as "no application review".
-- **The declaration does not go to the client.** It names the test accounts and where their secrets are: untick it at publication (`choisir --decocher .revue/application.json`); `revue-application.mjs verifier` refuses it otherwise.
+- **The declaration does not go to the client.** It names the test accounts and where their secrets are: the publication script never lets it go (it is listed under « Jamais »).
 - **`comptes`** maps a role to an account name, nothing else; `secret` says where to read the password, never the password. A password, token or key written anywhere in the declaration is an error.
 - **Ask the person** where to survey and with which accounts when the declaration does not say. Never take a person's account, never guess a password, never create an account.
 - **`essai`** is the recipe the scripts use to log in on a test environment. It is copied into a throwaway copy of the dossier for the survey and the verification; the dossier itself never carries it.
@@ -68,7 +68,7 @@ The verification refuses, and explains each time with the neutral form:
 | Refused | Why | Neutral form |
 |---|---|---|
 | A target given by a text that is a data value (a name, a file number, an amount) | another study has other data | a block title, a button, a label the application writes; `section` first |
-| A route with an identifier (`/dossiers/2026-0012`) | the record does not exist elsewhere | the list, and a stop that invites to open an element; later a route pattern (P4) |
+| A route with an identifier (`/dossiers/2026-0012`) | the record does not exist elsewhere | the list, and a stop that invites to open an element; or a route pattern with `attendre` when the installed format reads it |
 | A text that describes the screen's content ("ce dossier a trois relances") | the content changes | say what the screen does and how to read it |
 | A `preparation` gesture that writes (`remplir`, a click on Valider, Envoyer, a red word of `actions.json` or a button its `libelles` tie to a write) | a review only reads | open, unfold, change tab; leave the gesture to the person |
 | `connexion`, or a role with `valeur` / `compte` | the person is already logged in under their account | nothing: test accounts are in the declaration |
@@ -130,14 +130,14 @@ The script reads ASP.NET minimal APIs (`MapGet`… and `MapMethods`, with `MapGr
 
 During `releve-ecrans.mjs`, `verifier-dossier.mjs` and `verifier-carte.mjs --base` on an application review, every request of the page other than GET/HEAD/OPTIONS is aborted, except the ones `actions.json` classes `lecture` with their `raison` (what the application sends by itself), and so is every GET whose route `actions.json` does not class `lecture`, unclassified included (on any host: the API often has its own port). The survey says, per screen, what was stopped without a gesture and what after a click. The login of the `essai` recipe is made by the script itself, outside the page, and is not stopped. The end of the run says how many were stopped. A stop that fails because its screen needed a blocked call is a finding: the classification is wrong (read the code), or the screen writes when it opens (say so in the report).
 
-## What waits for Slipstream's format
+## The installed format
 
-Laizy Revue reads `visite-format` 0.7.0 (vendored in `D:\LaizyRevue\vendor`): the connection `personne`, a route pattern with `attendre`, and `.revue/actions.json` in the form above. The publication script bundled in this skill (`revue-publication.mjs`) still carries a reader from before lot P4 of Slipstream, and an application review goes through the bridge `revue-application.mjs` (ADR-008) until Slipstream rebuilds that script with the native publication of an application review and `revue/actions.json`. Until then, the installed reader does not read:
+Laizy Revue reads `visite-format` 0.7.0: the connection `personne`, a route pattern with `attendre`, and `.revue/actions.json` in the form above. The publication script bundled in `revue-publication` (Slipstream `revue-publication` 0.2.0, 9 December 2026) carries a reader that reads them too, and publishes an application review itself: no mockup, `revue/actions.json` read by `lireActions`, the declaration never sent. The bridge `revue-application.mjs` (ADR-008) is gone.
 
-- `connexion.type: "personne"` (the person logs in): any other type than `stockage` or `recette` is dropped with « connexion illisible »;
-- a route pattern (`/dossiers/:ref`) with `attendre` (wait for the person to open an element): a route is navigated as written, and `attendre` is dropped.
+- `connexion: { "type": "personne" }`: the person logs in under their own account; the dossier carries no account.
+- a route pattern (`/dossiers/:ref`) with `attendre: "la personne"`: the stop waits for the person to open a record, instead of a route with an identifier.
 
-So: no `connexion` at all, stops on lists rather than on records, and the stops that need a record written in `a-reprendre.md`. `application.mjs` probes the installed reader (`capacitesDuFormat`): the day it accepts these fields, the verification accepts them too, with no change to the skill. Never write a field the installed format refuses. `actions.json` does not wait: it is written in the package's form now, since Laizy Revue reads it from the project copy.
+`application.mjs` probes the installed reader (`capacitesDuFormat`) and prints what it reads; the verification accepts these fields only when it does. Never write a field the installed format refuses. A stop that needs a role other than the person's still goes to `a-reprendre.md`.
 
 ## No unread zones
 
