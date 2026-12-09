@@ -31,7 +31,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { creerConnexion } from "./connexion-recette.mjs";
-import { capacitesDuFormat, controlerDonnees, corpusDuCode, corpusFixes, dossierPourEssai, estUneRevueDApplication, garderAdresse, garderLeReseau, lireActions, lireApplication } from "./application.mjs";
+import { capacitesDuFormat, controlerDonnees, corpusDuCode, corpusFixes, dossierPourEssai, estUneRevueDApplication, exigerApplication, garderAdresse, garderLeReseau, lireActions } from "./application.mjs";
 
 const args = process.argv.slice(2);
 const option = (nom) => {
@@ -47,7 +47,13 @@ const chemin = resolve(fichier);
 const projet = resolve(dirname(chemin), "..", "..");
 const dossier = JSON.parse(readFileSync(chemin, "utf8").replace(/^﻿/, ""));
 const dossierId = dirname(chemin).split(/[\\/]/).pop();
-const application = lireApplication(projet);
+let application;
+try {
+  application = exigerApplication(projet);
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}
 const enApplication = args.includes("--application") || estUneRevueDApplication(application, dossierId);
 
 // ---------- ce qui se voit sans ouvrir la page ----------

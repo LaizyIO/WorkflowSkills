@@ -57,10 +57,43 @@ export function lireApplication(projet) {
     }
     if (!DONNEES.includes(e.donnees)) erreurs.push(`${ou} : « donnees » vaut ${DONNEES.join(", ")}`);
     if (e.donnees === "mixtes" && !Object.keys(e.comptes ?? {}).length) erreurs.push(`${ou} : une adresse aux données mixtes ne s'ouvre qu'avec les comptes de test qu'elle nomme (« comptes »)`);
-    for (const k of ["motDePasse", "password", "secret", "mdp", "jeton", "token"]) if (k in (e.comptes ?? {}) || (typeof e.secret === "string")) erreurs.push(`${ou} : un secret est écrit dans la déclaration ; elle dit seulement où le lire`);
+    // Un compte est un nom (une adresse de test), rien d'autre : un objet ou une valeur avec des
+    // espaces est sans doute un mot de passe glissé là.
+    const comptesFautifs = Object.entries(e.comptes ?? {}).filter(([, v]) => typeof v !== "string" || !/^[^\s:]+$/.test(v)).map(([k]) => k);
+    if (comptesFautifs.length) erreurs.push(`${ou} : « comptes » associe un rôle à un nom de compte, rien d'autre (${comptesFautifs.join(", ")}) ; le mot de passe se lit là où « secret » le dit`);
+    if (e.secret !== undefined && (typeof e.secret !== "object" || e.secret === null || !e.secret.type)) erreurs.push(`${ou} : « secret » dit où lire le mot de passe ({ "type": "fichier", "chemin": … } ou { "type": "coffre-azure", … }), jamais le mot de passe lui-même`);
   }
-  if (JSON.stringify(o?.essai ?? {}).match(/"(motDePasse|password|mdp)"\s*:\s*"(?!\{)/)) erreurs.push(`${DECLARATION} : un mot de passe est écrit dans « essai » ; la recette dit seulement où le lire`);
+  // Un mot de passe, une clé ou un jeton écrit en clair, où que ce soit dans la déclaration.
+  const clairs = secretsEcrits(o);
+  if (clairs.length) erreurs.push(`${DECLARATION} : un secret est écrit en clair (${clairs.join(", ")}) ; la déclaration dit seulement où le lire`);
   return erreurs.length ? { erreurs, ...o } : o;
+}
+
+const CLE_SECRETE = /^(motDePasse|mot_de_passe|password|passwd|pwd|mdp|secret|token|jeton|apiKey|api_key|clientSecret|client_secret)$/i;
+/** Les chemins des valeurs qui ressemblent à un secret écrit en clair (une clé secrète, pas un `{secret}`). */
+function secretsEcrits(o, chemin = "", sortie = []) {
+  if (Array.isArray(o)) o.forEach((v, i) => secretsEcrits(v, `${chemin}[${i}]`, sortie));
+  else if (o && typeof o === "object") {
+    for (const [k, v] of Object.entries(o)) {
+      const ici = chemin ? `${chemin}.${k}` : k;
+      // « secret » d'un environnement a son propre contrôle (il dit où lire, ou il est faux).
+      if (/^environnements\[\d+\]\.secret$/.test(ici)) continue;
+      if (CLE_SECRETE.test(k) && typeof v === "string" && v && !/^\{[^}]+\}$/.test(v.trim())) sortie.push(ici);
+      else secretsEcrits(v, ici, sortie);
+    }
+  }
+  return sortie;
+}
+
+/**
+ * La déclaration, ou rien si le projet n'en a pas ; arrête tout si elle existe mais ne se lit pas.
+ * Une déclaration fausse ne vaut jamais « pas de revue d'application » : ce serait désarmer les gardes
+ * (une adresse de production écrite « réelles » au lieu de « reelles » ne serait plus refusée).
+ */
+export function exigerApplication(projet) {
+  const app = lireApplication(projet);
+  if (app?.erreurs) throw new Error(`${DECLARATION} existe mais ne se lit pas ; rien n'est relevé, vérifié ni connecté tant qu'elle n'est pas corrigée :\n${app.erreurs.map((e) => `  - ${e}`).join("\n")}`);
+  return app;
 }
 
 /** Le dossier `dossierId` est-il une revue d'application ? */
@@ -100,6 +133,7 @@ export function garderAdresse(app, base) {
  * sur l'application réelle, la personne se connecte sous son compte.
  */
 export function dossierPourEssai(dossier, app, base) {
+  if (!app) throw new Error(`${DECLARATION} manque : la connexion d'essai et les comptes de test d'une revue d'application y sont déclarés`);
   const env = garderAdresse(app, base);
   const essai = app.essai ?? {};
   const comptes = { ...(essai.comptes ?? {}), ...(env.comptes ?? {}) };
@@ -293,7 +327,14 @@ function dansLeCode(corpus, texte) {
 }
 
 const ECRIT = /\b(valider|validez|enregistrer|envoyer|renvoyer|supprimer|effacer|cr[ée]er|ajouter|confirmer|d[ée]livrer|signer|archiver|fusionner|payer|rembourser|facturer|commander|importer|d[ée]poser|exporter|t[ée]l[ée]charger|imprimer|publier|partager|inviter|soumettre|annuler|purger|r[ée]initialiser|d[ée]marrer|recommencer|arr[êe]ter|rouvrir|classer|rattacher|save|send|delete|submit|confirm|create|add|remove|upload|import|export|download|reset|start)\b/i;
-const IDENTIFIANT = /(^|\/|=)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{14,}|[A-Za-z]{0,6}-?\d{3,}[\w-]*)(?=\/|\?|&|#|$)/;
+// Un segment de route qui ressemble à l'identifiant d'une donnée : un nombre, un UUID, une empreinte,
+// un numéro de dossier. Une route fixe que le code écrit (/etape-2024) n'en est pas un.
+const IDENTIFIANT = /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{14,}|(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{6,}|[A-Za-z]{0,6}-?\d{3,}[\w-]*)$/i;
+function identifiantsDeRoute(route, corpus) {
+  const chemin = String(route ?? "").split(/[?#]/)[0];
+  const valeurs = [...chemin.split("/"), ...[...String(route ?? "").matchAll(/=([^&#]+)/g)].map((m) => m[1])];
+  return valeurs.filter((seg) => seg && IDENTIFIANT.test(seg) && !(corpus && (corpus.includes(`/${plat(seg)}`) || corpus.includes(`"${plat(seg)}"`) || corpus.includes(`'${plat(seg)}'`))));
+}
 
 /** Les textes d'une cible : ceux qui doivent être écrits par l'application, pas venir de ses données. */
 function textesDeCible(c, sortie = [], niveau = 0) {
@@ -338,8 +379,8 @@ export function controlerDonnees(dossier, { corpus, capacites = {}, fixes = [], 
     const route = String(l.route ?? "");
     if (/\/:[A-Za-z_]/.test(route) || l.attendre !== undefined) {
       if (!capacites.motif) erreurs.push(`${ou} : motif de route ou « attendre » (${route}) : le format installé ne les lit pas encore (lot P4 de Slipstream). Place l'arrêt sur la liste et invite à ouvrir un élément ; note-le dans a-reprendre.md.`);
-    } else if (IDENTIFIANT.test(route.replace(/^\//, "/"))) {
-      erreurs.push(`${ou} : la route porte un identifiant de donnée (${route}) : elle n'existe pas d'une étude à l'autre. Passe par la liste${capacites.motif ? ", ou un motif de route avec « attendre »" : ""}.`);
+    } else if (identifiantsDeRoute(route, corpus).length) {
+      erreurs.push(`${ou} : la route porte un identifiant de donnée (${identifiantsDeRoute(route, corpus).join(", ")} dans ${route}) : elle n'existe pas d'une étude à l'autre. Passe par la liste${capacites.motif ? ", ou un motif de route avec « attendre »" : ""}.`);
     }
     voirCible(ou, l.cible, route);
     for (const [i, t] of (a.temps ?? []).entries()) voirCible(`${ou}, temps ${i + 1}`, t.cible, route);
@@ -376,7 +417,8 @@ export function controlerDonnees(dossier, { corpus, capacites = {}, fixes = [], 
  */
 export async function garderLeReseau(contexte, base, actions = null) {
   const arretees = [];
-  const effets = (actions?.actions ?? []).filter((x) => x.methode === "GET" && x.classe && x.classe !== "lecture").map((x) => ({ x, re: motifEnRegex(x.chemin) }));
+  // Ce qui n'est pas classé vaut « sensible » : seul un GET classé « lecture » passe.
+  const effets = (actions?.actions ?? []).filter((x) => ["GET", "HEAD"].includes(String(x.methode).toUpperCase()) && x.classe !== "lecture").map((x) => ({ x, re: motifEnRegex(x.chemin) }));
   await contexte.route("**/*", (route) => {
     const r = route.request();
     let u;
@@ -388,10 +430,10 @@ export async function garderLeReseau(contexte, base, actions = null) {
     if (!/^https?:$/.test(u.protocol)) return route.continue();
     const methode = r.method().toUpperCase();
     const ecrit = !["GET", "HEAD", "OPTIONS"].includes(methode);
-    // On any host: the API often lives on another port or name than the site (Clerc: 5081 and 5190).
+    // On any host: the API often lives on another port or name than the site.
     const effet = !ecrit && effets.find((e) => e.re.test(u.pathname));
     if (ecrit || effet) {
-      arretees.push({ methode, chemin: u.pathname, raison: ecrit ? "écrit" : `GET avec effet (${effet.x.effet ?? effet.x.classe})` });
+      arretees.push({ methode, chemin: u.pathname, raison: ecrit ? "écrit" : `GET avec effet (${effet.x.effet ?? effet.x.classe ?? "non classé, donc sensible"})` });
       return route.abort("blockedbyclient");
     }
     return route.continue();

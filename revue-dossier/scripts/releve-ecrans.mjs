@@ -35,7 +35,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { creerConnexion } from "./connexion-recette.mjs";
-import { dossierPourEssai, estUneRevueDApplication, garderAdresse, garderLeReseau, lireActions, lireApplication } from "./application.mjs";
+import { dossierPourEssai, estUneRevueDApplication, exigerApplication, garderAdresse, garderLeReseau, lireActions } from "./application.mjs";
 
 const args = process.argv.slice(2);
 const AVEC_VALEUR = ["--base", "--stockage", "--dossier", "--cliquer", "--pause", "--long", "--playwright"];
@@ -67,7 +67,13 @@ if (option("dossier")) {
   projet = resolve(dirname(chemin), "..", "..");
 }
 // Revue d'application : on ne relève que sur une adresse aux données fictives, avec les comptes de test.
-const application = lireApplication(projet);
+let application;
+try {
+  application = exigerApplication(projet);
+} catch (e) {
+  console.error(e.message);
+  process.exit(2);
+}
 const enApplication = args.includes("--application") || (option("dossier") && estUneRevueDApplication(application, dirname(resolve(option("dossier"))).split(/[\\/]/).pop()));
 if (enApplication) {
   try {

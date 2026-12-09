@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { environnementDe, lireApplication } from "./application.mjs";
+import { environnementDe, exigerApplication } from "./application.mjs";
 
 const hote = (u) => (["localhost", "[::1]"].includes(u.hostname) ? "127.0.0.1" : u.hostname.toLowerCase());
 const origineDe = (u) => `${u.protocol}//${hote(u)}:${u.port || (u.protocol === "https:" ? 443 : 80)}`;
@@ -66,8 +66,9 @@ export function creerConnexion({ dossier, projet, base }) {
   const connexion = dossier.connexion;
   // Une adresse que la déclaration de revue d'application dit porter des données réelles ne reçoit
   // aucune connexion d'ici, quel que soit le dossier (SPEC-001 §9.3).
-  const application = projet ? lireApplication(projet) : null;
-  if (application && !application.erreurs && base && environnementDe(application, base)?.donnees === "reelles") {
+  // Une déclaration présente mais fausse arrête tout (exigerApplication lève) : elle ne vaut pas « maquette ».
+  const application = projet ? exigerApplication(projet) : null;
+  if (application && base && environnementDe(application, base)?.donnees === "reelles") {
     throw new Error(`${new URL(base).origin} porte des données réelles (.revue/application.json) : aucune page n'y est ouverte d'ici. Relève et vérifie sur le bac à sable ou sur l'application lancée en local.`);
   }
   const sessions = new Map(); // profil → ce que la page doit ranger, ou l'erreur

@@ -204,7 +204,13 @@ if (base && !erreurs.length) {
     const { creerConnexion } = await import("./connexion-recette.mjs");
     // Revue d'application : la carte s'ouvre avec les comptes de test, sur une adresse aux données fictives.
     const app = await import("./application.mjs");
-    const declaration = app.lireApplication(projet);
+    let declaration;
+    try {
+      declaration = app.exigerApplication(projet);
+    } catch (e) {
+      console.error(e.message);
+      process.exit(2);
+    }
     const enApplication = app.estUneRevueDApplication(declaration, dirname(cheminDossier).split(/[\\/]/).pop());
     if (enApplication) {
       try {
