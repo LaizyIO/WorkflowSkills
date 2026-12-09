@@ -127,11 +127,15 @@ for (const e of ecrans) {
     // Une app qui interroge son API en continu n'est jamais « au repos » : on attend que la page se pose.
     await page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});
     await page.waitForTimeout(600);
+    // What the guard stopped before any click left without a gesture of the person (a token refresh,
+    // a heartbeat, telemetry, a "read" mark): said below, to be classed `lecture` in actions.json.
+    let sansGeste = arretees ? arretees.length : 0;
     for (const texte of clics) {
       const cible = page.getByText(texte, { exact: false }).first();
       await cible.click({ timeout: 5000 }).then(() => page.waitForTimeout(800), () => console.log(`  (rien à cliquer qui porte « ${texte} »)`));
     }
     if (option("pause")) await page.waitForTimeout(Math.min(Number(option("pause")) || 0, 15000));
+    if (arretees && !clics.length) sansGeste = arretees.length;
     const r = await page.evaluate((n) => {
       const court = (t) => (t ?? "").replace(/\s+/g, " ").trim();
       const racine = document.querySelector("main") ?? document.body;
@@ -166,6 +170,13 @@ for (const e of ecrans) {
       if (r.boutons.length) console.log(`  boutons : ${r.boutons.join(" | ")}`);
       if (r.menu.length) console.log(`  menu : ${r.menu.join(" | ")}`);
       if (args.includes("--tout")) console.log(`  --- texte de l'écran ---\n${r.tout.split("\n").map((l) => `  | ${l}`).join("\n")}`);
+    }
+    if (arretees?.length) {
+      const dire = (x) => `${x.methode} ${x.chemin}`;
+      const sans = [...new Set(arretees.slice(0, sansGeste).map(dire))];
+      const apres = [...new Set(arretees.slice(sansGeste).map(dire))];
+      if (sans.length) console.log(`  arrêtées sans geste : ${sans.join(" | ")}\n    (l'application les envoie d'elle-même : un jeton, un battement, la télémétrie, un marquage « lu » ? classe-les « lecture » avec leur raison dans actions.json ; sinon, l'écran écrit en s'ouvrant : dis-le)`);
+      if (apres.length) console.log(`  arrêtées après un clic : ${apres.join(" | ")}`);
     }
   } catch (err) {
     console.log(`\n##### ${e.profil ?? ""} ${e.route}\n  ÉCHEC : ${String(err.message ?? err).split("\n")[0]}`);

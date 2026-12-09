@@ -109,7 +109,7 @@ test('B: actions-serveur reads more routes and reports what it cannot read', () 
 
 test('B: --verifier fails while an unread route is not written by hand, passes once it is', () => {
   const dir = project({ 'server/Program.cs': 'var api = app.MapGroup("/api");\napi.MapGet("/actes", () => Results.Ok());\napp.MapGet(Routes.Tiers, () => Results.Ok());\n' });
-  const actions = { version: 1, code: ['server'], mots: [], actions: [{ methode: 'GET', chemin: '/api/actes', code: 'server/Program.cs:2', classe: 'lecture', raison: 'lit' }] };
+  const actions = { version: 1, code: ['server'], rouge: [], actions: [{ methode: 'GET', chemin: '/api/actes', code: 'server/Program.cs:2', classe: 'lecture', raison: 'lit' }] };
   fs.mkdirSync(path.join(dir, '.revue'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.revue/actions.json'), JSON.stringify(actions));
   const avant = run(path.join(DOSSIER_SCRIPTS, 'actions-serveur.mjs'), [dir, '--code', 'server', '--verifier']);
@@ -182,7 +182,7 @@ const APP_PROJECT = (extra = {}) => ({
   '.gitignore': '*.local\n',
   '.revue/application.json': declaration([{ origine: 'http://localhost:5190', donnees: 'fictives' }], { serveur: { code: ['src/server'] } }),
   '.revue/2026-01-01-essai/dossier.json': DOSSIER,
-  '.revue/actions.json': { version: 1, code: ['src/server'], mots: [], actions: [{ methode: 'GET', chemin: '/api/liste', code: 'src/server/app.js:4', classe: 'lecture', raison: 'lit' }] },
+  '.revue/actions.json': { version: 1, code: ['src/server'], rouge: [], actions: [{ methode: 'GET', chemin: '/api/liste', code: 'src/server/app.js:4', classe: 'lecture', raison: 'lit' }] },
   'src/server/app.js': 'const express = require("express");\nconst app = express();\n\napp.get("/api/liste", (req, res) => res.json([]));\n',
   'src/web/index.html': '<!doctype html><title>Exemple</title>',
   ...extra,
@@ -230,4 +230,146 @@ test('K: publier.ps1 routes to the application bridge wherever --application is'
   const dir = project({});
   const r = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(PUBLICATION_SCRIPTS, 'publier.ps1'), '--projet', dir, '--application'], { encoding: 'utf8', env: { ...process.env, LAIZY_REVUE_CLE: 'cle-factice' }, timeout: 120000 });
   assert.match(`${r.stdout}${r.stderr}`, /pas de revue d'application déclarée/);
+});
+
+// ---------- M. actions.json in the form Laizy Revue reads (visite-format 0.7.0) ----------
+
+// The reader itself, from Laizy Revue's vendored package when it is on this machine (read only).
+const VISITE_FORMAT_TGZ = process.env.VISITE_FORMAT_TGZ || 'D:/LaizyRevue/vendor/visite-format-0.7.0.tgz';
+let lecteur;
+async function lecteurDeLaizyRevue() {
+  if (lecteur !== undefined) return lecteur;
+  lecteur = null;
+  if (!fs.existsSync(VISITE_FORMAT_TGZ)) return lecteur;
+  // A tar.gz read here rather than with `tar`: Git Bash's tar takes "C:" or "D:" for a remote host.
+  const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'visite-format-'));
+  const tar = require('node:zlib').gunzipSync(fs.readFileSync(VISITE_FORMAT_TGZ));
+  for (let o = 0; o + 512 <= tar.length;) {
+    const nom = tar.toString('utf8', o, o + 100).replace(/ .*$/s, '');
+    if (!nom) break;
+    const taille = parseInt(tar.toString('utf8', o + 124, o + 136).replace(/ .*$/s, '').trim() || '0', 8);
+    const type = String.fromCharCode(tar[o + 156]);
+    const prefixe = tar.toString('utf8', o + 345, o + 500).replace(/ .*$/s, '');
+    const rel = path.normalize(prefixe ? `${prefixe}/${nom}` : nom);
+    if ((type === '0' || type === ' ') && !rel.startsWith('..')) {
+      fs.mkdirSync(path.dirname(path.join(dest, rel)), { recursive: true });
+      fs.writeFileSync(path.join(dest, rel), tar.subarray(o + 512, o + 512 + taille));
+    }
+    o += 512 + Math.ceil(taille / 512) * 512;
+  }
+  lecteur = await import(pathToFileURL(path.join(dest, 'package', 'dist', 'production.js')).href);
+  return lecteur;
+}
+const sansLecteur = !fs.existsSync(VISITE_FORMAT_TGZ) && 'visite-format 0.7.0 is not on this machine';
+
+const SERVER_PARAMS_CS = `var api = app.MapGroup("/api");
+api.MapGet("/dossiers/{reference}", () => Results.Ok());
+api.MapPost("/dossiers/{reference:int}/valider", () => Results.Ok());
+api.MapPost("/auth/refresh", () => Results.Ok());
+api.MapDelete("/dossiers/{id}", () => Results.Ok());
+`;
+const lireJson = (dir) => JSON.parse(fs.readFileSync(path.join(dir, '.revue/actions.json'), 'utf8'));
+const ecrireJson = (dir, o) => fs.writeFileSync(path.join(dir, '.revue/actions.json'), JSON.stringify(o, null, 1));
+const actionsServeur = (dir, ...a) => run(path.join(DOSSIER_SCRIPTS, 'actions-serveur.mjs'), [dir, '--code', 'server', ...a]);
+
+test('M: --ecrire writes paths in :name and a rouge list, read by lireActions without a warning', { skip: sansLecteur }, async () => {
+  const dir = project({ 'server/Program.cs': SERVER_PARAMS_CS });
+  actionsServeur(dir, '--ecrire');
+  const f = lireJson(dir);
+  assert.deepStrictEqual(f.rouge, []);
+  assert.ok(!('mots' in f), 'no « mots » any more');
+  assert.ok(f.actions.some((a) => a.chemin === '/api/dossiers/:reference/valider'), JSON.stringify(f.actions.map((a) => a.chemin)));
+  assert.ok(f.actions.every((a) => !/[{}]/.test(a.chemin)));
+  const { lireActions } = await lecteurDeLaizyRevue();
+  assert.deepStrictEqual(lireActions(f).avertissements, []);
+  // Once classified as the skill says (effet, libelles, a project red word), still no warning.
+  for (const a of f.actions) Object.assign(a, a.methode === 'GET' ? { classe: 'lecture', raison: 'lit' } : a.chemin.endsWith('refresh') ? { classe: 'lecture', raison: "rafraîchit le jeton, envoyé par l'application sans geste" } : { classe: 'ecrit', raison: 'écrit', effet: 'valide le dossier', libelles: ['Valider le dossier'] });
+  f.rouge.push({ famille: 'engager', mots: ['Délivrer'] });
+  ecrireJson(dir, f);
+  const lu = lireActions(lireJson(dir));
+  assert.deepStrictEqual(lu.avertissements, []);
+  assert.deepStrictEqual(lu.actions.rouge, [{ famille: 'engager', mots: ['Délivrer'] }]);
+  const v = actionsServeur(dir, '--verifier');
+  assert.strictEqual(v.status, 0, v.out);
+});
+
+test('M: a file in the older form is signalled by --verifier and converted by --ecrire, classes kept', async () => {
+  const dir = project({ 'server/Program.cs': SERVER_PARAMS_CS });
+  const ancien = {
+    version: 1, code: ['server'],
+    mots: [{ libelle: 'Délivrer', famille: 2 }, { libelle: 'Tout valider', famille: 8 }],
+    actions: [
+      { methode: 'GET', chemin: '/api/dossiers/{reference}', code: 'server/Program.cs:2', classe: 'lecture', raison: 'lit' },
+      { methode: 'POST', chemin: '/api/dossiers/{reference}/valider', code: 'server/Program.cs:3', classe: 'sensible', raison: 'valide', effet: 'valide le dossier', libelles: ['Valider'] },
+      { methode: 'POST', chemin: '/api/auth/refresh', code: 'server/Program.cs:4', classe: 'lecture', raison: 'jeton' },
+      { methode: 'DELETE', chemin: '/api/dossiers/{id}', code: 'server/Program.cs:5', classe: 'rouge', famille: 4, raison: 'supprime', effet: 'supprime le dossier', libelles: ['Supprimer'] },
+    ],
+  };
+  fs.mkdirSync(path.join(dir, '.revue'), { recursive: true });
+  ecrireJson(dir, ancien);
+  const avant = actionsServeur(dir, '--verifier');
+  assert.strictEqual(avant.status, 1, avant.out);
+  assert.match(avant.out, /ancienne forme/);
+  // The guard and the preparation check read it converted meanwhile.
+  const { lireActions: lireLocal, motsDeActions } = await importScript(DOSSIER_SCRIPTS, 'application.mjs');
+  assert.ok(lireLocal(dir).actions.some((a) => a.chemin === '/api/dossiers/:id'));
+  assert.ok(motsDeActions(lireLocal(dir)).some((m) => m.libelle === 'Délivrer'));
+  actionsServeur(dir, '--ecrire');
+  const f = lireJson(dir);
+  const parCle = new Map(f.actions.map((a) => [`${a.methode} ${a.chemin}`, a]));
+  assert.strictEqual(parCle.get('POST /api/dossiers/:reference/valider')?.classe, 'sensible');
+  assert.strictEqual(parCle.get('DELETE /api/dossiers/:id')?.classe, 'rouge');
+  assert.strictEqual(parCle.get('DELETE /api/dossiers/:id')?.famille, 'detruire');
+  assert.ok(!('mots' in f));
+  assert.deepStrictEqual(f.rouge.find((r) => r.famille === 'engager'), { famille: 'engager', mots: ['Délivrer'] });
+  const apres = actionsServeur(dir, '--verifier');
+  assert.doesNotMatch(apres.out, /ancienne forme/);
+  assert.match(apres.out, /masse/, 'the bulk red word is pointed out (D25)');
+  const l = await lecteurDeLaizyRevue();
+  if (l) assert.deepStrictEqual(l.lireActions(f).avertissements, []);
+});
+
+test('M: an action that writes without libelles is signalled, an explicit empty list is not', () => {
+  const dir = project({ 'server/Program.cs': 'var api = app.MapGroup("/api");\napi.MapPost("/dossiers/{id}/valider", () => Results.Ok());\n' });
+  const f = { version: 1, code: ['server'], rouge: [], actions: [{ methode: 'POST', chemin: '/api/dossiers/:id/valider', code: 'server/Program.cs:2', classe: 'ecrit', raison: 'valide', effet: 'valide le dossier' }] };
+  fs.mkdirSync(path.join(dir, '.revue'), { recursive: true });
+  ecrireJson(dir, f);
+  const sans = actionsServeur(dir, '--verifier');
+  assert.match(sans.out, /POST \/api\/dossiers\/:id\/valider : classée « ecrit » sans « libelles »/);
+  f.actions[0].libelles = ['Valider le dossier'];
+  ecrireJson(dir, f);
+  assert.doesNotMatch(actionsServeur(dir, '--verifier').out, /sans « libelles »/);
+  f.actions[0].libelles = [];
+  ecrireJson(dir, f);
+  assert.doesNotMatch(actionsServeur(dir, '--verifier').out, /sans « libelles »/);
+});
+
+test('M: « masse » is not in the common red list, which matches visite-format', async () => {
+  const { FAMILLES_ROUGES, FAMILLES_SENSIBLES } = await importScript(DOSSIER_SCRIPTS, 'actions-format.mjs');
+  const ids = FAMILLES_ROUGES.map((f) => f.id);
+  assert.strictEqual(ids.length, 7);
+  assert.ok(!ids.includes('masse'));
+  assert.deepStrictEqual(FAMILLES_SENSIBLES.map((f) => f.id), ['masse']);
+  const l = await lecteurDeLaizyRevue();
+  if (l) {
+    assert.deepStrictEqual(ids, l.FAMILLES_ROUGES.map((f) => f.id));
+    assert.deepStrictEqual(FAMILLES_SENSIBLES.map((f) => f.id), l.FAMILLES_SENSIBLES.map((f) => f.id));
+  }
+});
+
+test('M: the network guard lets a write classed lecture go, and stops the others', async () => {
+  const { garderLeReseau } = await importScript(DOSSIER_SCRIPTS, 'application.mjs');
+  let handler;
+  const arretees = await garderLeReseau({ route: async (_, h) => { handler = h; } }, 'http://localhost:5000', { version: 1, rouge: [], actions: [
+    { methode: 'POST', chemin: '/api/auth/refresh', classe: 'lecture', raison: "rafraîchit le jeton, sans geste" },
+    { methode: 'POST', chemin: '/api/dossiers/:id/valider', classe: 'ecrit', raison: 'valide' },
+  ] });
+  const envoyer = (url) => {
+    let r = 'continue';
+    handler({ request: () => ({ url: () => url, method: () => 'POST' }), abort: () => { r = 'abort'; }, continue: () => {} });
+    return r;
+  };
+  assert.strictEqual(envoyer('http://localhost:5001/api/auth/refresh'), 'continue');
+  assert.strictEqual(envoyer('http://localhost:5001/api/dossiers/7/valider'), 'abort');
+  assert.strictEqual(arretees.length, 1);
 });

@@ -31,7 +31,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { creerConnexion } from "./connexion-recette.mjs";
-import { capacitesDuFormat, controlerDonnees, corpusDuCode, corpusFixes, dossierPourEssai, estUneRevueDApplication, exigerApplication, garderAdresse, garderLeReseau, lireActions } from "./application.mjs";
+import { capacitesDuFormat, controlerDonnees, corpusDuCode, corpusFixes, dossierPourEssai, estUneRevueDApplication, exigerApplication, garderAdresse, garderLeReseau, lireActions, motsDeActions } from "./application.mjs";
 
 const args = process.argv.slice(2);
 const option = (nom) => {
@@ -247,7 +247,7 @@ if (enApplication) {
   if (!application) erreurs.push("--application : .revue/application.json manque. Déclare la revue d'application (où relever, avec quels comptes) avant de la vérifier.");
   else if (application.erreurs) erreurs.push(...application.erreurs);
   capacites = await capacitesDuFormat().catch((e) => ({ personne: false, motif: false, note: e.message }));
-  const r = controlerDonnees(dossier, { corpus: corpusDuCode(projet), capacites, fixes: corpusFixes(projet, application), mots: lireActions(projet)?.mots ?? [] });
+  const r = controlerDonnees(dossier, { corpus: corpusDuCode(projet), capacites, fixes: corpusFixes(projet, application), mots: motsDeActions(lireActions(projet)) });
   erreurs.push(...r.erreurs);
   avertissements.push(...r.avertissements);
   if (rolesHors.length && !existsSync(join(dirname(chemin), "a-reprendre.md"))) avertissements.push(`rôles de la carte sans arrêt dans ce dossier (${rolesHors.join(", ")}) : liste à part leurs arrêts dans a-reprendre.md, à côté du dossier`);
@@ -766,7 +766,7 @@ console.log(`\n${n - introuvables} arrêt(s) vérifié(s) sur ${n}${aEnchainer.l
 if (enApplication) {
   const vues = new Map();
   for (const x of arretees) vues.set(`${x.methode} ${x.chemin}`, x);
-  if (vues.size) avertissements.push(`requêtes arrêtées pendant la vérification, qui auraient écrit (${vues.size}) : ${[...vues.values()].map((x) => `${x.methode} ${x.chemin} (${x.raison})`).join(", ")}. Si un geste de préparation les a lancées, il écrit : retire-le.`);
+  if (vues.size) avertissements.push(`requêtes arrêtées pendant la vérification, qui auraient écrit (${vues.size}) : ${[...vues.values()].map((x) => `${x.methode} ${x.chemin} (${x.raison})`).join(", ")}. Si un geste de préparation les a lancées, il écrit : retire-le. Si elles partent sans geste (jeton, battement, télémétrie, marquage « lu »), classe-les « lecture » avec leur raison dans actions.json.`);
   console.log(`\nRevue d'application : connexion d'essai sur ${base}, ${arretees.length} requête(s) qui écrivaient arrêtée(s). Format installé : ${capacites?.note ?? "inconnu"}.`);
   if (rolesHors.length) console.log(`Rôles de la carte sans arrêt ici (à lister à part) : ${rolesHors.join(", ")}.`);
 }

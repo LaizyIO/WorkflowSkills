@@ -70,7 +70,7 @@ The verification refuses, and explains each time with the neutral form:
 | A target given by a text that is a data value (a name, a file number, an amount) | another study has other data | a block title, a button, a label the application writes; `section` first |
 | A route with an identifier (`/dossiers/2026-0012`) | the record does not exist elsewhere | the list, and a stop that invites to open an element; later a route pattern (P4) |
 | A text that describes the screen's content ("ce dossier a trois relances") | the content changes | say what the screen does and how to read it |
-| A `preparation` gesture that writes (`remplir`, a click on Valider, Envoyer, a red word of `actions.json`) | a review only reads | open, unfold, change tab; leave the gesture to the person |
+| A `preparation` gesture that writes (`remplir`, a click on Valider, Envoyer, a red word of `actions.json` or a button its `libelles` tie to a write) | a review only reads | open, unfold, change tab; leave the gesture to the person |
 | `connexion`, or a role with `valeur` / `compte` | the person is already logged in under their account | nothing: test accounts are in the declaration |
 
 Warnings to read: `cocher` (a filter, or a saved setting?), a number, a date or an amount in a target or an answer that the code does not write, a fixed data of the environment.
@@ -83,7 +83,7 @@ The dossier's `profils` are the roles of the project map. The agent cannot switc
 
 ## `.revue/actions.json`: what each endpoint does
 
-Next to `carte.json`. It says, for every endpoint of the server, whether calling it only reads or what it changes. The review agent refuses red actions; the scripts' network guard uses it during verification.
+Next to `carte.json`. It says, for every endpoint of the server, whether calling it only reads or what it changes, and which button sends it. Laizy Revue reads it with `lireActions` of `visite-format` 0.7.0 (`ActionsDeclarees`): it tells the confirmation card which request a button sends and what it does, and tells the network guard what may leave. The scripts' network guard uses it too during the survey and the verification.
 
 ```jsonc
 {
@@ -92,43 +92,52 @@ Next to `carte.json`. It says, for every endpoint of the server, whether calling
   "maj": "2026-01-15",
   "base": "1a2b3c4",                     // the commit the classification was compared with
   "code": ["src/backend"],
-  "mots": [ { "libelle": "Délivrer", "famille": 2 } ],    // the project's red words (buttons), lengthening §7.3
+  "rouge": [ { "famille": "engager", "mots": ["Délivrer"] } ],   // the project's red words, lengthening the seven families
   "actions": [
     { "methode": "GET", "chemin": "/api/actes", "code": "src/backend/Api/Program.cs:120",
       "classe": "lecture", "raison": "lit seulement" },
-    { "methode": "POST", "chemin": "/api/actes/{id}/annuler", "code": "…:140",
-      "classe": "rouge", "famille": 4, "raison": "…" },
-    { "methode": "GET", "chemin": "/api/tiers/{id}/export.csv", "classe": "rouge", "famille": 6,
-      "effet": "fait sortir la fiche d'un tiers", "raison": "…" }
+    { "methode": "POST", "chemin": "/api/dossiers/:ref/valider", "code": "…:131",
+      "classe": "ecrit", "effet": "valide le dossier", "libelles": ["Valider le dossier"], "raison": "…" },
+    { "methode": "POST", "chemin": "/api/actes/:id/annuler", "code": "…:140",
+      "classe": "rouge", "famille": "detruire", "effet": "annule l'acte", "libelles": ["Annuler l'acte"], "raison": "…" },
+    { "methode": "GET", "chemin": "/api/tiers/:id/export.csv", "classe": "rouge", "famille": "donnees",
+      "effet": "fait sortir la fiche d'un tiers", "libelles": ["Exporter"], "raison": "…" },
+    { "methode": "POST", "chemin": "/api/auth/refresh", "classe": "lecture",
+      "raison": "rafraîchit le jeton : l'application l'envoie d'elle-même, sans geste" }
   ]
 }
 ```
 
-- **Classes**: `lecture` (reads only), `ecrit` (changes the client's data in an ordinary, reversible way), `sensible` (changes something that matters, or not sure), `rouge` (one of the eight families of §7.3; `famille` is required). **Anything unclassified is `sensible`**, and a doubt between two classes takes the higher one. A route is classified once it has its `raison`: `--verifier` fails while one has none, and the network guard stops every GET that is not classed `lecture`, a GET without `classe` included.
-- **The eight red families** (a project may lengthen the list with `mots`, never shorten it): 1 make something go out to someone; 2 commit (sign, validate for good, submit to a third party); 3 money; 4 destroy or not be able to go back; 5 accounts, rights and security; 6 make data go out (export, download, print in bulk); 7 bring a file in; 8 act in bulk.
+- **The form is the package's.** `methode`, `chemin` (a path from `/`, parameters written `:name`, as `cheminCorrespond` matches them; never `{id}`), `classe`, `effet`, `libelles` for each action; `rouge: [{ famille, mots }]` for the project's words. The skill's own fields (`code`, `raison`, `main`, `soupcon`, `famille` on an action, and `projet`, `maj`, `base`, `code` at the top) stay: the package ignores them without a warning. `--verifier` checks what `lireActions` would set aside (a missing method, a path that does not start with `/`, an unknown class, a `rouge` entry without `famille` or `mots`): an action set aside there is an action the card and the guard do not know.
+- **The older form** (paths in `{id}`, `mots: [{ libelle, famille: n }]`, numbered families) is not read by Laizy Revue. `--verifier` fails while the file is in it; `--ecrire` converts it, classes kept (`{id}` → `:id`, numbers → ids, `mots` → `rouge`). The scripts of the skill read it converted meanwhile.
+- **Classes**: `lecture` (reads only), `ecrit` (changes the client's data in an ordinary, reversible way), `sensible` (changes something that matters, or not sure), `rouge` (one of the seven families, or a family of the project's `rouge`; `famille` is required). **Anything unclassified is `sensible`**, and a doubt between two classes takes the higher one. A route is classified once it has its `raison`: `--verifier` fails while one has none, and the network guard stops every GET that is not classed `lecture`, a GET without `classe` included.
+- **The seven red families** (`FAMILLES_ROUGES` of `visite-format`, the same for every project; a project lengthens them with `rouge`, never shortens them): `sortir` make something go out to someone (send, invite, share, publish); `engager` commit (sign, validate for good, submit to a third party); `argent` money; `detruire` destroy or not be able to go back; `comptes` accounts, rights and security; `donnees` make data go out (export, download, print in bulk); `fichier` bring a file in.
+- **Acting in bulk is no longer red** (D25, 9 December 2026). A gesture that touches several records at once is a write that waits for the person on the confirmation card (`sensible` in the package's words). A project that wants it refused writes `{ "famille": "masse", "mots": [] }` in its `rouge`: the whole family then becomes red for that project. `--verifier` points such an entry out, since it refuses every bulk gesture, confirmed or not.
+- **`libelles`: the buttons that send it.** For every action `ecrit`, `sensible` or `rouge` that a button of a screen of the review sends, the exact text of that button as the page shows it (case and accents included; the survey prints it on its `boutons :` line). It is how the package ties a step of the agent to the request: without it no button is tied to its request and the card announces nothing. The script cannot guess it from the code: read it on the screens, during the survey, on the sandbox. An action that no button of the review sends gets `"libelles": []`. `--verifier` warns for a classified action that writes and has no `libelles`.
+- **`effet`**: what the action does, in French, in words for the person, as the card will say it: « valide le dossier », « envoie le courrier au débiteur ». Not a function name, not a route. `--verifier` warns for a classified action that writes without one.
+- **What the application sends by itself** (a token refresh in `POST`, a heartbeat, telemetry, a « lu » mark when a page opens) is classed `lecture`, with its `raison` (« rafraîchit le jeton, envoyé sans geste »). Otherwise Laizy Revue's guard stops it during a confirmed gesture and offers it to the person as if she had asked for it. Find them during the survey: `releve-ecrans.mjs` lists, screen by screen, what the guard stopped **without a gesture**. Each one is either such a request (class it `lecture`, and the scripts' guard lets it go from then on) or a screen that writes when it opens (say so in the report).
 - **A GET with an effect** (an export that is logged, a QR code that resets a key, a confirmation link) is not `lecture`: give it its class and say its `effet`. The network guard cannot see an effect, only a method.
 - **Drawn from the code, compared with the code on every pass**:
 
 ```bash
-node <skill>/scripts/actions-serveur.mjs <project> --ecrire      # writes or updates, keeps existing classes
-node <skill>/scripts/actions-serveur.mjs <project> --verifier    # exit 1 when the code and the file disagree
+node <skill>/scripts/actions-serveur.mjs <project> --ecrire      # writes or updates, keeps existing classes, converts the older form
+node <skill>/scripts/actions-serveur.mjs <project> --verifier    # exit 1 when the code and the file disagree, or the file is in the older form
 ```
 
 The script reads ASP.NET minimal APIs (`MapGet`… and `MapMethods`, with `MapGroup` prefixes across files and chained groups, `MapIdentityApi`), controllers, Express/Fastify/Hono/Koa on any router name (with `all`, `route("/x").get(…)` and the prefix of a router mounted by `use("/p", r)`), NestJS and Next.js route handlers. **What looks like a route declaration but cannot be read** (a path that is not a literal, a group whose prefix is unknown, a router mounted from a `require`) is listed with its place (`file:line`) and is an error until its routes are written by hand in `actions.json` with `"main": true` and `"code": "<file:line>"`: never "agreed with the code" while a route may be missing. It reports new routes (added as `sensible`, with what it suspects), vanished ones (removed), unclassified ones, and GETs whose code looks like it writes. Read each proposal in the code before classifying: the script's family hints are hints. A server it cannot read at all is written by hand with `"main": true`; those entries are kept.
 
 ## The network guard
 
-During `releve-ecrans.mjs`, `verifier-dossier.mjs` and `verifier-carte.mjs --base` on an application review, every request of the page other than GET/HEAD/OPTIONS is aborted, and so is every GET whose route `actions.json` does not class `lecture`, unclassified included (on any host: the API often has its own port). The login of the `essai` recipe is made by the script itself, outside the page, and is not stopped. The end of the run says how many were stopped. A stop that fails because its screen needed a blocked call is a finding: the classification is wrong (read the code), or the screen writes when it opens (say so in the report).
+During `releve-ecrans.mjs`, `verifier-dossier.mjs` and `verifier-carte.mjs --base` on an application review, every request of the page other than GET/HEAD/OPTIONS is aborted, except the ones `actions.json` classes `lecture` with their `raison` (what the application sends by itself), and so is every GET whose route `actions.json` does not class `lecture`, unclassified included (on any host: the API often has its own port). The survey says, per screen, what was stopped without a gesture and what after a click. The login of the `essai` recipe is made by the script itself, outside the page, and is not stopped. The end of the run says how many were stopped. A stop that fails because its screen needed a blocked call is a finding: the classification is wrong (read the code), or the screen writes when it opens (say so in the report).
 
-## What waits for Slipstream's format (lot P4)
+## What waits for Slipstream's format
 
-The installed `visite-format` (0.5.1, bundled in `revue-publication.mjs` and vendored in Laizy Revue) does not read yet:
+Laizy Revue reads `visite-format` 0.7.0 (vendored in `D:\LaizyRevue\vendor`): the connection `personne`, a route pattern with `attendre`, and `.revue/actions.json` in the form above. The publication script bundled in this skill (`revue-publication.mjs`) still carries a reader from before lot P4 of Slipstream, and an application review goes through the bridge `revue-application.mjs` (ADR-008) until Slipstream rebuilds that script with the native publication of an application review and `revue/actions.json`. Until then, the installed reader does not read:
 
-- `connexion.type: "personne"` (the person logs in): today any other type than `stockage` or `recette` is dropped with « connexion illisible »;
-- a route pattern (`/dossiers/:ref`) with `attendre` (wait for the person to open an element): today a route is navigated as written, and `attendre` is dropped;
-- action classes inside the dossier.
+- `connexion.type: "personne"` (the person logs in): any other type than `stockage` or `recette` is dropped with « connexion illisible »;
+- a route pattern (`/dossiers/:ref`) with `attendre` (wait for the person to open an element): a route is navigated as written, and `attendre` is dropped.
 
-Until then: no `connexion` at all, stops on lists rather than on records, and the stops that need a record written in `a-reprendre.md`. `application.mjs` probes the installed reader (`capacitesDuFormat`): the day it accepts these fields, the verification accepts them too, with no change to the skill. Never write a field the installed format refuses.
+So: no `connexion` at all, stops on lists rather than on records, and the stops that need a record written in `a-reprendre.md`. `application.mjs` probes the installed reader (`capacitesDuFormat`): the day it accepts these fields, the verification accepts them too, with no change to the skill. Never write a field the installed format refuses. `actions.json` does not wait: it is written in the package's form now, since Laizy Revue reads it from the project copy.
 
 ## No unread zones
 

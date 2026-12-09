@@ -16,6 +16,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdtemp
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { boutonsQuiEcrivent, formeAncienne, lecturesNonGet, versFormeVisite } from "./actions-format.mjs";
 
 export const DECLARATION = ".revue/application.json";
 const DONNEES = ["fictives", "mixtes", "reelles"];
@@ -388,8 +389,9 @@ export function controlerDonnees(dossier, { corpus, capacites = {}, fixes = [], 
       const geste = `${ou}, préparation ${i + 1} (${g.type})`;
       if (g.type === "remplir") erreurs.push(`${geste} : remplir un champ sur l'application réelle peut écrire. Une préparation ne fait que lire : ouvrir, déplier, changer d'onglet.`);
       const libelle = [g.texte, g.cible?.texte, g.cible?.section, g.cible?.css].filter(Boolean).join(" ");
+      // `mots` : les mots rouges et les boutons des actions qui écrivent (`boutonsQuiEcrivent`).
       const rouge = g.type === "cliquer" && mots.find((m) => m.libelle && norm(libelle).includes(norm(m.libelle)));
-      if (rouge) erreurs.push(`${geste} : « ${rouge.libelle} » est un mot rouge du projet (actions.json, famille ${rouge.famille ?? "?"}) : une préparation ne le touche jamais.`);
+      if (rouge) erreurs.push(`${geste} : « ${rouge.libelle} » est ${rouge.quoi ?? `un mot rouge du projet (actions.json, famille ${rouge.famille ?? "?"})`} : une préparation ne le touche jamais.`);
       else if (g.type === "cliquer" && ECRIT.test(libelle)) erreurs.push(`${geste} : « ${libelle} » ressemble à un geste qui écrit. Une préparation ne fait que lire ; si c'est bien une lecture (un onglet, un filtre), vise-le autrement.`);
       if (g.type === "cocher") avertissements.push(`${geste} : cocher peut enregistrer un réglage sur l'application réelle ; vérifie que ce n'est qu'un filtre de l'écran.`);
       voirCible(geste, g.cible, route);
@@ -413,12 +415,16 @@ export function controlerDonnees(dossier, { corpus, capacites = {}, fixes = [], 
 /**
  * Pendant le relevé et la vérification d'une revue d'application, aucune requête n'écrit : tout ce
  * qui n'est pas GET, HEAD ou OPTIONS vers l'application est arrêté avant de partir, et les GET qui ont
- * un effet (déclarés dans actions.json) aussi. Renvoie la liste de ce qui a été arrêté.
+ * un effet (déclarés dans actions.json) aussi. Seules passent, parmi les autres méthodes, les
+ * écritures que l'application envoie d'elle-même et que actions.json classe « lecture » avec leur
+ * raison (rafraîchir un jeton, un battement, la télémétrie, un marquage « lu ») : la garde de Laizy
+ * Revue fait de même (`requetesDeLaGarde`, ses « libres »). Renvoie la liste de ce qui a été arrêté.
  */
 export async function garderLeReseau(contexte, base, actions = null) {
   const arretees = [];
   // Ce qui n'est pas classé vaut « sensible » : seul un GET classé « lecture » passe.
   const effets = (actions?.actions ?? []).filter((x) => ["GET", "HEAD"].includes(String(x.methode).toUpperCase()) && x.classe !== "lecture").map((x) => ({ x, re: motifEnRegex(x.chemin) }));
+  const libres = lecturesNonGet(actions).filter((x) => x.raison).map((x) => ({ methode: String(x.methode).toUpperCase(), re: motifEnRegex(x.chemin) }));
   await contexte.route("**/*", (route) => {
     const r = route.request();
     let u;
@@ -429,7 +435,7 @@ export async function garderLeReseau(contexte, base, actions = null) {
     }
     if (!/^https?:$/.test(u.protocol)) return route.continue();
     const methode = r.method().toUpperCase();
-    const ecrit = !["GET", "HEAD", "OPTIONS"].includes(methode);
+    const ecrit = !["GET", "HEAD", "OPTIONS"].includes(methode) && !libres.some((l) => l.methode === methode && l.re.test(u.pathname));
     // On any host: the API often lives on another port or name than the site.
     const effet = !ecrit && effets.find((e) => e.re.test(u.pathname));
     if (ecrit || effet) {
@@ -447,12 +453,16 @@ export function motifEnRegex(chemin) {
   return new RegExp(`^${morceaux.map((m) => (/^(\{|:|\*)/.test(m) ? "[^/]+" : m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("")}/?$`, "i");
 }
 
-/** Lit `.revue/actions.json` s'il existe. */
+/** Les mots rouges et les boutons des actions qui écrivent, pour le contrôle des préparations. */
+export const motsDeActions = (actions) => boutonsQuiEcrivent(actions);
+
+/** Lit `.revue/actions.json` s'il existe (l'ancienne forme est lue convertie : voir actions-format.mjs). */
 export function lireActions(projet) {
   const f = join(projet, ".revue", "actions.json");
   if (!existsSync(f)) return null;
   try {
-    return JSON.parse(readFileSync(f, "utf8").replace(/^\uFEFF/, ""));
+    const brut = JSON.parse(readFileSync(f, "utf8").replace(/^\uFEFF/, ""));
+    return formeAncienne(brut).length ? versFormeVisite(brut).fichier : brut;
   } catch {
     return null;
   }
@@ -476,6 +486,17 @@ if (lance) {
     for (const e of app.environnements ?? []) console.log(`  ${e.origine} : données ${e.donnees}${e.donnees === "reelles" ? " — jamais relevée ni vérifiée" : ""}${e.note ? ` (${e.note})` : ""}`);
     const a = lireActions(projet);
     console.log(a ? `\nactions.json : ${(a.actions ?? []).length} points d'entrée.` : "\nactions.json : absent. Lance actions-serveur.mjs.");
+    // lireActions converts the older form: say it, since Laizy Revue reads only the new one.
+    const brut = (() => {
+      try {
+        return JSON.parse(readFileSync(join(projet, ".revue", "actions.json"), "utf8").replace(/^﻿/, ""));
+      } catch {
+        return null;
+      }
+    })();
+    if (brut && formeAncienne(brut).length) console.log("  dans l'ancienne forme, que Laizy Revue ne lit pas : actions-serveur.mjs --ecrire la convertit.");
+    const sansBouton = (a?.actions ?? []).filter((x) => x.raison && x.classe !== "lecture" && !Array.isArray(x.libelles)).length;
+    if (sansBouton) console.log(`  ${sansBouton} action(s) qui écrivent sans « libelles » : relève leurs boutons sur les écrans (actions-serveur.mjs --verifier les liste).`);
   } else if (r.indices.length) {
     console.log(`\nSi c'est bien une revue d'application, déclare-la dans ${DECLARATION} (voir references/revue-application.md, « La déclaration »), après avoir demandé à la personne où relever et avec quels comptes.`);
   }

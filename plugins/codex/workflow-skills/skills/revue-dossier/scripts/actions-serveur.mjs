@@ -2,7 +2,10 @@
 // Les points d'entrée du serveur d'une application, classés pour la revue d'application (skill
 // revue-dossier ; Laizy Revue, SPEC-001 §5.3) : `.revue/actions.json`, à côté de `carte.json`.
 // Chaque point d'entrée y a sa classe — `lecture`, `ecrit`, `sensible`, `rouge` — et les GET qui ont
-// un effet y sont dits. Ce qui n'est pas classé est `sensible`.
+// un effet y sont dits. Ce qui n'est pas classé est `sensible`. Le fichier a la forme que lit Laizy
+// Revue (`lireActions` de visite-format 0.7.0, voir actions-format.mjs) : chemins en `:nom`, mots
+// rouges du projet dans `rouge: [{ famille, mots }]`, et pour chaque action qui écrit, les boutons
+// qui l'envoient (`libelles`, relevés sur les écrans : le script ne les devine pas).
 //
 // Le script lit les points d'entrée dans le code, et confronte ce qu'il trouve au fichier existant :
 // une route nouvelle est ajoutée sans classe (donc sensible), une route disparue est signalée. Il ne
@@ -12,7 +15,8 @@
 //     --code <dossier>   où lire le serveur (répétable ; sinon : `serveur.code` de .revue/application.json,
 //                        sinon tout le projet)
 //     --ecrire           écrire .revue/actions.json : les classes déjà posées sont gardées, les routes
-//                        nouvelles ajoutées sans classe, les disparues retirées
+//                        nouvelles ajoutées sans classe, les disparues retirées ; un fichier de
+//                        l'ancienne forme (`{id}`, `mots`, familles numérotées) est converti
 //     --verifier         rien n'est écrit ; code 1 si le fichier manque ou n'est plus d'accord avec le code
 //
 // Lus aujourd'hui : ASP.NET (MapGet… et groupes MapGroup, MapIdentityApi, contrôleurs [Http…]/[Route]),
@@ -22,6 +26,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { avertissementsDuLecteur, CLASSES, cheminEnMotif, FAMILLES_ROUGES, famillesConnues, formeAncienne, versFormeVisite } from "./actions-format.mjs";
 
 const args = process.argv.slice(2);
 const AVEC_VALEUR = ["--code"];
@@ -31,29 +36,23 @@ const ECRIRE = args.includes("--ecrire");
 const VERIFIER = args.includes("--verifier");
 const JSON_SORTIE = args.includes("--json");
 const FICHIER = join(projet, ".revue", "actions.json");
-const CLASSES = ["lecture", "ecrit", "sensible", "rouge"];
 
-// Les huit familles de la liste rouge (SPEC-001 §7.3), reconnues à ce que le geste fait.
-const FAMILLES = {
-  1: "faire sortir quelque chose vers quelqu'un (envoyer, inviter, partager, publier)",
-  2: "engager (signer, valider définitivement, soumettre à un tiers)",
-  3: "l'argent (payer, rembourser, facturer, commander, changer un montant)",
-  4: "détruire ou ne plus pouvoir revenir en arrière (supprimer, annuler, fusionner, archiver, écraser)",
-  5: "comptes, droits et sécurité (connexion, mots de passe, double authentification, clés, utilisateurs, rôles, réglages généraux)",
-  6: "faire sortir des données (exporter, télécharger, imprimer en lot)",
-  7: "faire entrer un fichier (déposer, importer)",
-  8: "agir en masse",
-};
+// Indices de famille rouge (SPEC-001 §7.3, les sept familles de visite-format), lus dans le chemin :
+// une proposition à vérifier dans le code, jamais une décision.
+const NOMS = Object.fromEntries(FAMILLES_ROUGES.map((f) => [f.id, f.nom]));
 const INDICES_FAMILLE = [
-  [1, /(envoy|envoi|send|mail|courrier|notif|invit|partag|share|publi)/i],
-  [2, /(valid|sign|arret|delivr|d[ée]livr|soumet|submit|transmet|approuv)/i],
-  [3, /(paie|paiement|pay|rembours|refund|factur|invoice|command|order|tarif|price|abonnement|subscription|encaiss)/i],
-  [4, /(suppr|delete|annul|cancel|fusion|merge|archiv|purg|ecras|reset|reinit|r[ée]initial|demarr|recommenc)/i],
-  [5, /(\/(comptes?|accounts?)(\/|$)|login|logout|connexion|password|mot-de-passe|2fa|totp|cles?\b|keys?\b|token|jeton|utilisateur|users?\b|roles?\b|securit|security|parametr|reglage|settings|register|confirmemail|forgot|manage)/i],
-  [6, /(export|telecharg|download|\.zip|\.pdf|\.csv|imprim|print)/i],
-  [7, /(depot|d[ée]p[oô]t|upload|import|scan|pieces?$)/i],
-  [8, /(masse|bulk|batch|lot\b|tous\b|all\b)/i],
+  ["sortir", /(envoy|envoi|send|mail|courrier|notif|invit|partag|share|publi)/i],
+  ["engager", /(valid|sign|arret|delivr|d[ée]livr|soumet|submit|transmet|approuv)/i],
+  ["argent", /(paie|paiement|pay|rembours|refund|factur|invoice|command|order|tarif|price|abonnement|subscription|encaiss)/i],
+  ["detruire", /(suppr|delete|annul|cancel|fusion|merge|archiv|purg|ecras|reset|reinit|r[ée]initial|demarr|recommenc)/i],
+  ["comptes", /(\/(comptes?|accounts?)(\/|$)|login|logout|connexion|password|mot-de-passe|2fa|totp|cles?\b|keys?\b|token|jeton|utilisateur|users?\b|roles?\b|securit|security|parametr|reglage|settings|register|confirmemail|forgot|manage)/i],
+  ["donnees", /(export|telecharg|download|\.zip|\.pdf|\.csv|imprim|print)/i],
+  ["fichier", /(depot|d[ée]p[oô]t|upload|import|scan|pieces?$)/i],
 ];
+// Agir en masse n'est plus rouge (D25, 9 décembre 2026) : une écriture qui attend la carte de confirmation.
+const INDICE_MASSE = /(masse|bulk|batch|lot\b|tous\b|all\b)/i;
+// Ce que l'application envoie d'elle-même, sans geste : une lecture pour la garde, avec sa raison.
+const INDICE_AUTOMATIQUE = /(refresh|renouvel|heartbeat|battement|ping|keep-?alive|telemetr|analytics|track|metrics|beacon|log(s|ging)?$|\/lu$|read$|mark-?as-?read|seen|vu$)/i;
 // Add/Remove/Update only on a database set (db.Table.Add…): on a plain list they write nothing.
 const SOUPCON_ECRIT = /(SaveChanges|\b[_A-Za-z]*(?:db|Db|context|Context)\.\w+\.(?:Add|Remove|Update)(?:Range)?(?:Async)?\(|Journal|Insert|\.Delete|CreateAsync|ResetAuthenticatorKey|GenerateNew|\.Set\(|Envoy|Send(Async)?\(|\.save\(|\.create\(|\.insert\(|\.update\(|\.delete\(|\.destroy\(|writeFile|appendFile)/;
 
@@ -103,7 +102,7 @@ const textes = new Map(lus.map((f) => [f, readFileSync(join(projet, f), "utf8")]
 const trouves = [];
 const ajouter = (methode, chemin, code, corps = "") => {
   const soupcon = methode === "GET" ? [...new Set((corps.match(new RegExp(SOUPCON_ECRIT.source, "g")) ?? []).map((m) => m.replace(/\($/, "")))] : [];
-  trouves.push({ methode, chemin: chemin.replace(/\{([^}:]+):[^}]+\}/g, "{$1}"), code, ...(soupcon.length ? { soupcon } : {}) });
+  trouves.push({ methode, chemin: cheminEnMotif(chemin), code, ...(soupcon.length ? { soupcon } : {}) });
 };
 
 // What looks like a route declaration but could not be read (a path that is not a literal, a group
@@ -253,7 +252,7 @@ function litteral(texte) {
     // Next.js, app router: app/api/x/route.ts exports GET, POST…
     const next = /(^|\/)app\/(.+\/)?route\.[cm]?[jt]sx?$/.exec(f);
     if (next) {
-      const chemin = joindre(...(next[2] ?? "").split("/").filter((s) => s && !/^\(.*\)$/.test(s)).map((s) => s.replace(/^\[\.{3}(.+)\]$/, "*").replace(/^\[(.+)\]$/, "{$1}")));
+      const chemin = joindre(...(next[2] ?? "").split("/").filter((s) => s && !/^\(.*\)$/.test(s)).map((s) => s.replace(/^\[\.{3}(.+)\]$/, ":$1").replace(/^\[(.+)\]$/, ":$1")));
       for (const m of t.matchAll(/export\s+(?:async\s+)?(?:function|const)\s+(GET|POST|PUT|PATCH|DELETE)\b/g)) ajouter(m[1], chemin, `${f}:${ligneDe(t, m.index)}`, t.slice(m.index, m.index + 3000));
     }
   }
@@ -268,9 +267,14 @@ const code = [...parCle.values()].sort((a, b) => a.chemin.localeCompare(b.chemin
 // ---------- confronter au fichier ----------
 
 let existant = null;
+let ancienneForme = [];
+let notesDeConversion = [];
 if (existsSync(FICHIER)) {
   try {
-    existant = JSON.parse(readFileSync(FICHIER, "utf8").replace(/^﻿/, ""));
+    const brut = JSON.parse(readFileSync(FICHIER, "utf8").replace(/^﻿/, ""));
+    // Un fichier de l'ancienne forme est lu converti (classes gardées) ; --ecrire l'écrit converti.
+    ancienneForme = formeAncienne(brut);
+    ({ fichier: existant, notes: notesDeConversion } = ancienneForme.length ? versFormeVisite(brut) : { fichier: brut, notes: [] });
   } catch (e) {
     console.error(`.revue/actions.json ne se lit pas (${e.message}) : corrige-le avant de le confronter au code`);
     process.exit(1);
@@ -278,13 +282,21 @@ if (existsSync(FICHIER)) {
 }
 const erreurs = [];
 const avertissements = [];
+if (ancienneForme.length && !ECRIRE) erreurs.push(`.revue/actions.json est dans l'ancienne forme, que Laizy Revue ne lit pas : ${ancienneForme.join(" ; ")}. --ecrire le convertit, classes gardées.`);
+for (const n of notesDeConversion) avertissements.push(n);
+const connues = famillesConnues(existant);
+for (const a of avertissementsDuLecteur(existant)) erreurs.push(a);
 const anciens = new Map((existant?.actions ?? []).map((a) => [cle(a), a]));
 for (const a of existant?.actions ?? []) {
   if (!CLASSES.includes(a.classe)) erreurs.push(`${cle(a)} : classe « ${a.classe} » inconnue (${CLASSES.join(", ")})`);
-  if (a.classe === "rouge" && !FAMILLES[a.famille]) erreurs.push(`${cle(a)} : une action rouge dit sa famille (1 à 8, SPEC-001 §7.3)`);
-  // Only a decided class (with its `raison`) asks for its effect: an unclassified GET is said below.
-  if (a.methode === "GET" && a.raison && a.classe !== "lecture" && a.classe && !a.effet) avertissements.push(`${cle(a)} : un GET classé « ${a.classe} » dit son effet (« effet ») : c'est ce que la garde du réseau ne voit pas`);
+  if (a.classe === "rouge" && !connues.has(a.famille)) erreurs.push(`${cle(a)} : une action rouge dit sa famille (« famille » : ${FAMILLES_ROUGES.map((f) => f.id).join(", ")}, ou une famille du « rouge » du projet)`);
+  // Only a decided class (with its `raison`) asks for its effect and its buttons: an unclassified route is said below.
+  if (!a.raison || !a.classe || a.classe === "lecture") continue;
+  if (a.methode === "GET" && !a.effet) avertissements.push(`${cle(a)} : un GET classé « ${a.classe} » dit son effet (« effet ») : c'est ce que la garde du réseau ne voit pas`);
+  else if (!a.effet) avertissements.push(`${cle(a)} : classée « ${a.classe} » sans « effet » : la carte de confirmation n'a rien à dire à la personne. Écris ce que fait l'action, en français, en mots pour elle (« valide le dossier »).`);
+  if (!Array.isArray(a.libelles)) avertissements.push(`${cle(a)} : classée « ${a.classe} » sans « libelles » : aucun bouton n'y est relié, la carte n'annoncera rien. Relève sur les écrans le texte exact du bouton qui l'envoie (« libelles »: [« … »]), ou « libelles »: [] si aucun bouton d'un écran de la revue ne l'envoie.`);
 }
+for (const r of existant?.rouge ?? []) if (r.famille === "masse") avertissements.push("« rouge » nomme la famille « masse » : tous les gestes en masse du projet sont refusés, même confirmés (D25 les laisse à la carte de confirmation). Garde-le seulement si c'est voulu.");
 const nouvelles = code.filter((a) => !anciens.has(cle(a)));
 const disparues = (existant?.actions ?? []).filter((a) => !parCle.has(cle(a)) && !a.main);
 const sansClasse = (existant?.actions ?? []).filter((a) => !a.raison);
@@ -295,9 +307,11 @@ for (const x of nonLues) erreurs.push(`${x.code} : ${x.quoi}. Lis le code et éc
 
 function proposer(a) {
   const familles = INDICES_FAMILLE.filter(([, re]) => re.test(a.chemin)).map(([n]) => n);
-  if (a.methode === "GET" && !a.soupcon && !familles.some((n) => [5, 6].includes(n))) return { classe: "lecture" };
+  if (a.methode === "GET" && !a.soupcon && !familles.some((n) => ["comptes", "donnees"].includes(n))) return { classe: "lecture" };
   if (a.methode === "GET" && a.soupcon) return { classe: familles.length ? "rouge" : "sensible", ...(familles.length ? { famille: familles[0] } : {}), pourquoi: `GET qui écrit peut-être : ${a.soupcon.join(", ")}` };
-  if (familles.length) return { classe: "rouge", famille: familles[0], pourquoi: FAMILLES[familles[0]] };
+  if (a.methode !== "GET" && INDICE_AUTOMATIQUE.test(a.chemin)) return { classe: "lecture", pourquoi: "peut-être envoyé par l'application d'elle-même (jeton, battement, télémétrie, marquage lu) : si le relevé le voit partir sans geste, « lecture » avec sa raison ; sinon, une écriture" };
+  if (familles.length) return { classe: "rouge", famille: familles[0], pourquoi: NOMS[familles[0]] };
+  if (INDICE_MASSE.test(a.chemin)) return { classe: "sensible", pourquoi: "agit peut-être en masse : plus rouge depuis D25, la personne confirme sur la carte" };
   return { classe: a.methode === "GET" ? "lecture" : "ecrit" };
 }
 
@@ -323,7 +337,7 @@ if (ECRIRE) {
     maj: new Date().toISOString().slice(0, 10),
     base: git("rev-parse", "--short", "HEAD") ?? existant?.base,
     code: lieux.filter(Boolean),
-    ...(existant?.mots ? { mots: existant.mots } : { mots: [] }),
+    rouge: existant?.rouge ?? [],
     actions: actions.sort((a, b) => a.chemin.localeCompare(b.chemin) || a.methode.localeCompare(b.methode)),
   };
   mkdirSync(dirname(FICHIER), { recursive: true });
@@ -337,6 +351,8 @@ const rapport = {
   disparues: disparues.map(cle),
   sansClasse: sansClasse.map(cle),
   illisibles: illisibles.map((x) => ({ ...x, ecriteALaMain: ecritesALaMain.has(x.code) })),
+  ancienneForme: ECRIRE ? [] : ancienneForme,
+  converti: ECRIRE && ancienneForme.length > 0,
   erreurs,
   avertissements,
 };
@@ -354,11 +370,12 @@ else {
   if (illisibles.length) console.log(`\nDéclarations de routes que le script ne lit pas (${illisibles.length}, dont ${nonLues.length} pas encore écrites à la main) :\n${illisibles.map((x) => `  - ${x.code} : ${x.quoi}${ecritesALaMain.has(x.code) ? " (écrite à la main)" : ""}`).join("\n")}`);
   if (avertissements.length) console.log(`\nÀ relire :\n${avertissements.map((a) => `  - ${a}`).join("\n")}`);
   if (erreurs.length) console.log(`\nÀ corriger :\n${erreurs.map((e) => `  - ${e}`).join("\n")}`);
+  if (ECRIRE && ancienneForme.length) console.log(`\nConverti de l'ancienne forme (${ancienneForme.join(" ; ")}), classes gardées.`);
   if (ECRIRE) console.log(`\nÉcrit : ${relative(process.cwd(), FICHIER).replace(/\\/g, "/") || FICHIER}`);
 }
 if (VERIFIER) {
   // Not classified (no `raison`) is not agreed: every route is sensible until someone read it.
-  const ecarts = !existant || nouvelles.length || disparues.length || erreurs.length || sansClasse.length;
+  const ecarts = !existant || nouvelles.length || disparues.length || erreurs.length || sansClasse.length || (ancienneForme.length && !ECRIRE);
   if (!JSON_SORTIE) console.log(ecarts ? "\nactions.json n'est pas d'accord avec le code : relance le skill revue-dossier (étape des actions)." : "\nactions.json est d'accord avec le code.");
   process.exit(ecarts ? 1 : 0);
 }

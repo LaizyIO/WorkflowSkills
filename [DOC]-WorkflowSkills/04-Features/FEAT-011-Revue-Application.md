@@ -63,10 +63,24 @@ La coordination de Laizy Revue a relu `36d9007` et trouvé des gardes qui tombai
 - `publier.ps1` reconnaît `--application` à toute place ; `dossierPourEssai` sans déclaration dit ce qui manque.
 - Noms réels retirés de la référence distribuée et de cette fiche.
 
+## `actions.json` dans la forme que lit Laizy Revue (9 décembre 2026, plugin 1.14.0)
+
+Laizy Revue lit `.revue/actions.json` avec `lireActions` de `visite-format` 0.7.0 (`ActionsDeclarees`) : la carte de confirmation y trouve quelle requête un bouton envoie et ce qu'elle fait, la garde du réseau ce qui peut partir. Le skill écrivait une autre forme. Il n'y en a plus qu'une, celle du paquet (SPEC-001 de Laizy Revue §7.3, D24, D25 ; FEAT-014 de Laizy Revue).
+
+- **`scripts/actions-format.mjs`** (nouveau) porte la forme : les sept familles rouges du paquet (`sortir`, `engager`, `argent`, `detruire`, `comptes`, `donnees`, `fichier`), `masse` à part, la conversion de l'ancienne forme, et les contrôles de `lireActions` reproduits (le paquet n'est pas installé dans les projets).
+- **`actions-serveur.mjs --ecrire`** écrit des chemins en `:nom` (ASP.NET `{id}`, `{id:int}`, `{*reste}`, Next.js `[id]`, `[...reste]`), `rouge: [{ famille, mots }]` au lieu de `mots`, et les identifiants de famille. Un fichier de l'ancienne forme est converti, classes gardées ; `--verifier` échoue tant qu'il ne l'est pas, et ce que `lireActions` écarterait est une erreur. Les champs propres au skill (`code`, `raison`, `base`, `projet`, `maj`, `main`, `soupcon`, `famille` sur une action) restent : le paquet les ignore sans avertissement.
+- **`libelles` et `effet`** : `--verifier` avertit pour une action classée `ecrit`, `sensible` ou `rouge` sans `libelles` (le texte exact du bouton, relevé sur les écrans ; `[]` si aucun bouton de la revue ne l'envoie) ou sans `effet` (en français, en mots pour la personne).
+- **Ce que l'application envoie d'elle-même** (jeton, battement, télémétrie, marquage « lu ») se classe `lecture` avec sa `raison`. La garde des scripts laisse passer ces écritures déclarées, comme celle de Laizy Revue (`requetesDeLaGarde`) ; `releve-ecrans.mjs` liste par écran ce qu'elle a arrêté sans geste et après un clic ; le script propose `lecture` pour une route qui en a l'air.
+- **Agir en masse n'est plus rouge** (D25) : la famille est retirée de la liste commune ; une route qui en a l'air est proposée `sensible`. Un `rouge` de projet qui nomme `masse` est signalé, puisqu'il refuse tout geste en masse même confirmé.
+- **Préparations** : un clic sur un mot rouge du projet ou sur un bouton que `libelles` relie à une écriture est refusé.
+- **Publication** : le pont `revue-application.mjs` reste (ADR-008 toujours en vigueur) tant que Slipstream n'a pas reconstruit son script avec la publication native d'une revue d'application et `revue/actions.json`. Il passe par `--verifier` : un `actions.json` de l'ancienne forme bloque désormais la publication jusqu'à `--ecrire`.
+- Tests ajoutés (`clai/test/revue-application.test.js`, M) : un fichier écrit par `--ecrire`, puis classé, est lu par le vrai `lireActions` de `visite-format` 0.7.0 (paquet vendu par Laizy Revue, lu sans rien y modifier) sans avertissement ; conversion d'un fichier de l'ancienne forme ; action qui écrit sans `libelles` signalée ; `masse` absente de la liste rouge, identique à celle du paquet ; garde qui laisse passer une écriture classée `lecture`.
+
 ## Pas vérifié
 
 - Le bac à sable réel de la machine d'essai (la même machine porte une étude aux données réelles) : ni relevé ni vérifié, par construction.
 - Un envoi réel à Laizy Revue, et la lecture de l'archive par `lireEnvoi` du service (seules ses règles d'entrées ont été comparées à la main).
 - Les champs du lot P4 (pas livrés).
 - La version Codex (copie conforme, jamais jouée).
-- Le classement complet de `actions.json` du premier projet : propositions du script et corrections ponctuelles, pas une lecture de chaque point d'entrée.
+- Le classement complet de `actions.json` du premier projet : propositions du script et corrections ponctuelles, pas une lecture de chaque point d'entrée. Son fichier est encore dans l'ancienne forme : `--ecrire` le convertit, et ses `libelles` restent à relever sur les écrans du bac à sable.
+- La séparation « sans geste / après un clic » du relevé sur une vraie application (seule la garde est testée, sur une page simulée).
