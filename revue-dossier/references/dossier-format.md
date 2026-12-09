@@ -237,6 +237,23 @@ Lookup order, the first that finds an element wins:
 
 Gestures run after the page has settled (no DOM change for 180 ms) on the stop's route.
 
+## From one stop to the next
+
+The reader (Slipstream's review mode, and the player of Laizy Revue) plays the stops **one after the other on the same page**. A stop does not start from a fresh page: it starts from what the previous stop left. When the person goes to another stop, the reader:
+
+1. **Profile.** Under another profile, reloads the page under it. Nothing else reloads the page.
+2. **Route.** When the current address is not the stop's route (same path, and every search parameter of the route present with the same value), goes to the route through the application's router (no reload; a site without a router is loaded). This holds even when the previous stop's preparation clicked a link that left the route. Coming back to the **same** stop keeps the page as it is.
+3. **Windows.** A window is `[role=dialog]`, `[role=alertdialog]`, `dialog[open]` or `[aria-modal=true]`. Closes the windows the previous stop's preparation opened, except one that holds the new stop's target. Then, if the target is already there, closes every window that does not hold it; if the stop has a preparation and the target is not there yet, closes every window before the gestures. Closing is Escape, then the window's "Fermer" / "Close" button.
+4. Plays the preparation, `saufSi` included, on that page.
+
+What this asks of the dossier:
+
+- **A target inside a window, a menu or a panel names that window**, never `[role=dialog]` alone: `[role=dialog]:has(canvas)`, `[role=dialog][aria-label="Clôturer l'émargement"]`, or `section` / `texte` on its title. Two stops whose targets read the same are taken for the same place: the window of the first stays open for the second.
+- **A `saufSi` describes the exact state wanted**, never a state another stop can leave: `[role=dialog]` alone is satisfied by any open window, and the gesture that should open the right one is skipped.
+- Do not add a gesture to close a window or to come back to the route: the reader does it. A stop whose preparation leaves the route (a link to a detail page) is fine; the next stop on that route is brought back to it.
+
+The verification plays the dossier twice: each stop on a fresh page, then every stop in order on one page, as the reader does (SKILL.md, step 7).
+
 ## The state before the batch (`reference`)
 
 The before / after view opens the application **as it was at the reference commit** next to today's page, on the stop's `avant` route, under the stop's profile (same `connexion` as today), and outlines the `avant` target. Slipstream does not build anything itself: it starts the `launch.json` entry named by `reference.serveur` the first time a stop is compared, waits for its port to answer (90 s at most), and stops it with the visit.

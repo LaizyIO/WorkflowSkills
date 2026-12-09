@@ -401,8 +401,64 @@ const DANS_LA_PAGE = () => {
     el.dispatchEvent(new MouseEvent("mouseup", { ...o, buttons: 0 }));
     el.click();
   }
+  // Les fenêtres, comme le lecteur les voit et les referme (packages/calque de Laizy Revue, `fenetres`, `fermerFenetres`).
+  const SELECTEUR_FENETRE = "[role=dialog], [role=alertdialog], dialog[open], [aria-modal=true]";
+  function ouverte(f) {
+    if (!f.isConnected || (f instanceof HTMLDialogElement && !f.open) || f.getAttribute("data-state") === "closed") return false;
+    const r = f.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const s = getComputedStyle(f);
+    return s.visibility !== "hidden" && s.display !== "none";
+  }
+  function fenetres() {
+    const toutes = [...document.querySelectorAll(SELECTEUR_FENETRE)].filter(ouverte);
+    return toutes.filter((f) => !toutes.some((g) => g !== f && g.contains(f)));
+  }
+  function nomDeFenetre(f) {
+    const parIds = (f.getAttribute("aria-labelledby") ?? "").split(/\s+/).map((id) => (id ? (document.getElementById(id)?.textContent ?? "") : "")).join(" ");
+    return (f.getAttribute("aria-label") || parIds || f.querySelector("h1, h2, h3, h4, [role=heading]")?.textContent || "sans titre").trim().replace(/\s+/g, " ").slice(0, 80);
+  }
+  async function fermer(liste) {
+    for (const f of liste) {
+      if (!ouverte(f)) continue;
+      const echap = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true, composed: true };
+      (f.contains(document.activeElement) ? document.activeElement : f).dispatchEvent(new KeyboardEvent("keydown", echap));
+      await attendre(150);
+      if (!ouverte(f)) continue;
+      const bouton = f.querySelector('[aria-label="Fermer"], [aria-label="Close"], [aria-label="Fermer la fenêtre"]') ?? [...f.querySelectorAll("button")].find((b) => /^(fermer|close)$/i.test(b.textContent.trim()));
+      if (bouton) {
+        cliquer(bouton);
+        await attendre(200);
+      }
+      if (ouverte(f) && f instanceof HTMLDialogElement) f.close();
+    }
+  }
+  /** Ce qui distingue un élément, d'une page à l'autre : sa balise, son nom, sa fenêtre, le début de son texte. */
+  function signature(e) {
+    const f = e.closest(SELECTEUR_FENETRE);
+    return { balise: e.tagName.toLowerCase(), nom: e.getAttribute("aria-label") ?? "", fenetre: f ? nomDeFenetre(f) : "", texte: (e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 60) };
+  }
+  let ouvertesParPreparation = [];
+  /** Passer à un autre arrêt, comme le lecteur : refermer ce que la préparation d'avant a ouvert, puis ce qui ne tient pas la cible. */
+  window.__quitter = async (arret) => {
+    await pageStable();
+    const fermees = [];
+    const deja0 = trouver(arret.lieu.cible)?.e;
+    const aFermer = ouvertesParPreparation.filter((f) => ouverte(f) && !(deja0 && f.contains(deja0)));
+    fermees.push(...aFermer.map(nomDeFenetre));
+    await fermer(aFermer);
+    ouvertesParPreparation = [];
+    const deja = trouver(arret.lieu.cible)?.e;
+    if (deja || arret.lieu.preparation?.length) {
+      const liste = fenetres().filter((f) => !(deja && f.contains(deja)));
+      fermees.push(...liste.map(nomDeFenetre));
+      await fermer(liste);
+    }
+    return fermees;
+  };
   window.__verifier = async (arret) => {
     await pageStable();
+    const fenetresAvant = new Set(fenetres());
     const gestes = [];
     for (const g of arret.lieu.preparation ?? []) {
       if (g.saufSi && trouver(g.saufSi)?.e) {
@@ -427,9 +483,10 @@ const DANS_LA_PAGE = () => {
       gestes.push(`${g.type} : ${vises.length} élément(s) sur ${(g.rangs ?? [0]).length} visé(s), ${tous.length} trouvé(s)${vises.length < (g.rangs ?? [0]).length ? " — INCOMPLET" : ""}`);
       await attendre(60);
     }
+    ouvertesParPreparation = fenetres().filter((f) => !fenetresAvant.has(f));
     let r = null;
     for (let i = 0; i < 40 && !(r = trouver(arret.lieu.cible))?.e; i++) await attendre(80);
-    if (!r?.e) return { trouve: false, gestes, erreur: r?.erreur };
+    if (!r?.e) return { trouve: false, gestes, erreur: r?.erreur, fenetres: fenetres().map(nomDeFenetre) };
     // Les temps de l'arrêt : chaque élément vers lequel le projecteur se déplace pendant la lecture doit exister,
     // et son « des » doit être un passage du texte, dans l'ordre.
     const temps = [];
@@ -443,9 +500,16 @@ const DANS_LA_PAGE = () => {
     }
     r.e.scrollIntoView({ block: "center" });
     const b = r.e.getBoundingClientRect();
+    // Ce qui gêne la cible : une fenêtre ouverte qui ne la tient pas, un élément posé sur elle.
+    const etrangeres = fenetres().filter((f) => !f.contains(r.e)).map(nomDeFenetre);
+    const x = Math.min(Math.max(b.left + b.width / 2, 1), innerWidth - 1);
+    const y = Math.min(Math.max(b.top + b.height / 2, 1), innerHeight - 1);
+    const dessus = document.elementFromPoint(x, y);
+    const couverte = dessus && !r.e.contains(dessus) && !dessus.contains(r.e) ? `<${dessus.tagName.toLowerCase()}>${dessus.closest(SELECTEUR_FENETRE) ? ` de la fenêtre « ${nomDeFenetre(dessus.closest(SELECTEUR_FENETRE))} »` : ""} « ${(dessus.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)} »` : null;
+    const sig = signature(r.e);
     r.e.style.setProperty("outline", "3px solid #5eead4", "important");
     r.e.style.setProperty("outline-offset", "4px", "important");
-    return { trouve: true, temps, regle: r.regle, gestes, w: Math.round(b.width), h: Math.round(b.height), part: Math.round((b.width * b.height * 100) / (innerWidth * innerHeight)), balise: r.e.tagName.toLowerCase() };
+    return { trouve: true, temps, regle: r.regle, gestes, signature: sig, etrangeres, couverte, w: Math.round(b.width), h: Math.round(b.height), part: Math.round((b.width * b.height * 100) / (innerWidth * innerHeight)), balise: r.e.tagName.toLowerCase() };
   };
 };
 
@@ -478,6 +542,8 @@ if (captures) {
 }
 
 console.log(`${dossier.projet} : ${arrets.length} arrêt(s) sur ${base}\n`);
+/** Ce que chaque cible trouve sur une page neuve, pour le comparer à ce qu'elle trouve en continu. */
+const signatures = new Map();
 let n = 0;
 for (const a of arrets) {
   n++;
@@ -505,6 +571,8 @@ for (const a of arrets) {
         else if (t.meme) remarques.push(`temps ${t.n} : même élément que la cible de l'arrêt, le projecteur ne bougera pas`);
       }
       if (r.temps?.length) remarques.push(`${r.temps.length} temps`);
+      signatures.set(a.id, r.signature);
+      if (r.couverte) remarques.push(`sur une page neuve, la cible est couverte par ${r.couverte}`);
       for (const rem of remarques) avertissements.push(`arrêt « ${a.id} » : ${rem}`);
       console.log(`${numero}. ok  ${a.id.padEnd(14)} ${r.regle.padEnd(16)} <${r.balise}> ${r.w}×${r.h}  ${a.lieu.profil} ${a.lieu.route}${remarques.length ? `  [${remarques.join(" ; ")}]` : ""}${gestes}`);
     }
@@ -517,6 +585,94 @@ for (const a of arrets) {
   }
 }
 const introuvables = erreurs.length;
+
+// ---------- en continu : les arrêts à la suite, sur une seule page, comme le lecteur ----------
+// Le lecteur ne recharge la page que pour changer de profil. Il ramène la page à la route de l'arrêt quand
+// l'adresse l'a quittée, referme les fenêtres qui ne tiennent pas la cible, puis prépare (référence,
+// « From one stop to the next »). Un arrêt juste seul et faux ici lit un état qu'un autre arrêt a laissé.
+
+/** L'adresse est-elle celle de la route : même chemin, et chaque paramètre de la route avec la même valeur. */
+function surLaRoute(adresse, route) {
+  const u = new URL(adresse);
+  const v = new URL(route, adresse);
+  const chemin = (p) => p.replace(/\/+$/, "") || "/";
+  if (chemin(u.pathname) !== chemin(v.pathname)) return false;
+  for (const [k, val] of v.searchParams) if (u.searchParams.get(k) !== val) return false;
+  return true;
+}
+/** Ramène la page à une route par le routeur de l'application, comme le lecteur ; sans routeur, la charge. */
+async function ramener(page, route) {
+  const href = new URL(route, base).href;
+  const bouge = await page.evaluate(
+    (h) =>
+      new Promise((fini) => {
+        let b = false;
+        const veille = new MutationObserver(() => (b = true));
+        veille.observe(document.body, { childList: true, subtree: true });
+        history.pushState(history.state, "", h);
+        window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+        setTimeout(() => {
+          veille.disconnect();
+          fini(b);
+        }, 700);
+      }),
+    href,
+  );
+  if (!bouge) {
+    await page.goto(href, { waitUntil: "domcontentloaded", timeout: 20000 });
+    await page.waitForSelector("main, section, table, h1, [role=main]", { timeout: 10000 });
+  }
+}
+let enContinuVus = 0;
+const aEnchainer = option("arret") ? [] : arrets.filter((a) => signatures.has(a.id));
+if (aEnchainer.length > 1) {
+  console.log(`\nEn continu : ${aEnchainer.length} arrêt(s) à la suite, sur une seule page\n`);
+  let page = null;
+  let profilOuvert = null;
+  for (const a of aEnchainer) {
+    const numero = (dossier.arrets.indexOf(a) + 1).toString().padStart(2, " ");
+    const ou = `arrêt « ${a.id} », en continu`;
+    try {
+      let venue = "sur place";
+      if (!page || profilOuvert !== a.lieu.profil) {
+        // Un autre profil : le lecteur recharge la page sous ce profil.
+        if (page) await page.close();
+        page = await contexte.newPage();
+        await ouvrir(page, profils.get(a.lieu.profil), base, a.lieu.route);
+        profilOuvert = a.lieu.profil;
+        venue = "rechargée";
+      } else if (!surLaRoute(page.url(), a.lieu.route)) {
+        await ramener(page, a.lieu.route);
+        venue = "ramenée à la route";
+      }
+      const fermees = await page.evaluate((arret) => window.__quitter(arret), a);
+      const r = await page.evaluate((arret) => window.__verifier(arret), a);
+      const problemes = [];
+      if (!r.trouve) problemes.push(`cible introuvable après l'arrêt précédent${r.fenetres?.length ? ` (fenêtre ouverte : ${r.fenetres.map((f) => `« ${f} »`).join(", ")})` : ""}`);
+      else {
+        const s0 = signatures.get(a.id);
+        const s = r.signature;
+        if (s.balise !== s0.balise || s.nom !== s0.nom || s.fenetre !== s0.fenetre) problemes.push(`la cible ne trouve pas le même élément que sur une page neuve : <${s.balise}>${s.fenetre ? ` dans « ${s.fenetre} »` : ""} au lieu de <${s0.balise}>${s0.fenetre ? ` dans « ${s0.fenetre} »` : ""}. Nomme la fenêtre ou le bloc dans la cible, et resserre le « saufSi »`);
+        else if (s.texte !== s0.texte) avertissements.push(`${ou} : la cible n'a pas le même texte que sur une page neuve (« ${s.texte} » au lieu de « ${s0.texte} ») : un état laissé par l'arrêt d'avant ?`);
+        if (r.etrangeres?.length) problemes.push(`une fenêtre qui ne contient pas la cible reste ouverte : ${r.etrangeres.map((f) => `« ${f} »`).join(", ")}`);
+        if (r.couverte) problemes.push(`la cible est couverte par ${r.couverte}`);
+      }
+      for (const p of problemes) erreurs.push(`${ou} : ${p}`);
+      if (!problemes.length) enContinuVus++;
+      const notes = [venue, ...(fermees.length ? [`refermé ${fermees.map((f) => `« ${f} »`).join(", ")}`] : [])].join(" ; ");
+      console.log(`${numero}. ${problemes.length ? "FAUX" : "ok"}  ${a.id.padEnd(14)} ${a.lieu.profil} ${a.lieu.route}  [${notes}]${problemes.length ? `\n      ${problemes.join("\n      ")}` : ""}${r.gestes.length ? `\n      ${r.gestes.join("\n      ")}` : ""}`);
+      if (captures && problemes.length) await page.screenshot({ path: join(captures, `${String(dossier.arrets.indexOf(a) + 1).padStart(2, "0")}-${a.id}-en-continu.png`) });
+    } catch (e) {
+      erreurs.push(`${ou} (${a.lieu.profil} ${a.lieu.route}) : ${e.message.split("\n")[0]}`);
+      console.log(`${numero}. ÉCHEC  ${a.id}  ${e.message.split("\n")[0]}`);
+      // La page est dans un état inconnu : l'arrêt suivant repart d'une page neuve.
+      await page?.close().catch(() => {});
+      page = null;
+    }
+  }
+  await page?.close().catch(() => {});
+  console.log(`${enContinuVus} arrêt(s) justes en continu sur ${aEnchainer.length}.`);
+}
 
 // ---------- les lieux d'avant, sur l'état de référence ----------
 let avantVus = 0;
@@ -606,7 +762,7 @@ for (const e of aTaper) {
 if (aTaper.length) console.log(`${adressesVues} page(s) sans accès direct ouverte(s) par leur adresse sur ${aTaper.length}.`);
 await navigateur.close();
 erreurs.push(...erreursAvant);
-console.log(`\n${n - introuvables} arrêt(s) vérifié(s) sur ${n}${avecAvant.length ? `, ${avantVus} lieu(x) d'avant sur ${avecAvant.length}` : ""}.${captures ? ` Captures : ${captures}` : ""}`);
+console.log(`\n${n - introuvables} arrêt(s) vérifié(s) sur ${n}${aEnchainer.length > 1 ? `, ${enContinuVus} juste(s) en continu sur ${aEnchainer.length}` : ""}${avecAvant.length ? `, ${avantVus} lieu(x) d'avant sur ${avecAvant.length}` : ""}.${captures ? ` Captures : ${captures}` : ""}`);
 if (enApplication) {
   const vues = new Map();
   for (const x of arretees) vues.set(`${x.methode} ${x.chemin}`, x);

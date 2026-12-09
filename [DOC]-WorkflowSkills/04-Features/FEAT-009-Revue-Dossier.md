@@ -41,6 +41,15 @@ Reprise des deux changements faits dans Slipstream le 6 décembre (`70b557e`, `e
 
 Revue de l'application réelle du client : déclaration `.revue/application.json`, relevé et vérification seulement sans données réelles, refus de ce qui dépend des données, rôles au lieu de comptes, `.revue/actions.json` tiré du code serveur. Deux scripts nouveaux (`application.mjs`, `actions-serveur.mjs`) et une référence (`references/revue-application.md`). Détail dans [[FEAT-011-Revue-Application]].
 
+## Mise à jour du 9 décembre 2026 (plugin 1.13.2) : les arrêts à la suite
+
+Cas réel (ML-Mlv) : deux arrêts de la même route visaient `[role=dialog]`. Joués à la suite, le second a gardé la fenêtre du premier ; la vérification, qui ouvrait chaque arrêt sur une page neuve, ne l'a pas vu.
+
+- `references/dossier-format.md`, section « From one stop to the next » : ce que fait le lecteur entre deux arrêts (rechargement au seul changement de profil, retour à la route quand l'adresse l'a quittée, fermeture des fenêtres qui ne tiennent pas la cible), et ce que le dossier doit en tirer : une cible nomme sa fenêtre, un `saufSi` décrit l'état exact, aucun geste pour refermer.
+- `SKILL.md`, étapes 3 et 7 : les mêmes règles, et la vérification en continu.
+- `verifier-dossier.mjs` rejoue tous les arrêts dans l'ordre sur une seule page, comme le lecteur. Erreur : cible couverte, fenêtre étrangère ouverte, cible qui ne trouve pas le même élément que sur une page neuve. Essayé sur le dossier ML-Mlv : une copie avec les anciennes cibles échoue sur « papier », le dossier corrigé passe 48 arrêts sur 48.
+- Décisions de Guillaume (9 décembre) : pas de nouveau geste ; Slipstream referme les fenêtres comme Laizy Revue ; chaque arrêt part de sa route dans les deux lecteurs. Les deux lecteurs restent à aligner sur ce comportement.
+
 
 ## Source de vérité
 
