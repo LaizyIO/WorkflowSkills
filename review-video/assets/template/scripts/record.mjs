@@ -1,10 +1,10 @@
 // Films the scenes of the mockup, each as long as its voice-over.
 // Usage: node scripts/record.mjs [sceneId ...] [--force] [--jobs 3]   (3 at a time by default)
-// Only scenes whose voice, gestures or recorder changed are filmed again, unless --force.
+// Only scenes whose voice, gestures, window size or recorder changed are filmed again, unless --force.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { root, start, stop } from "./recorder.mjs";
+import { DESKTOP, root, start, stop } from "./recorder.mjs";
 import { J } from "./journeys.mjs";
 
 const args = process.argv.slice(2);
@@ -24,7 +24,7 @@ try {
   manifest = JSON.parse(await fs.readFile(manifestFile, "utf8"));
 } catch {}
 const engine = (await Promise.all(["recorder.mjs", "scene.mjs"].map((f) => fs.readFile(path.resolve(root, "scripts", f), "utf8")))).join("");
-const hashOf = (id) => createHash("sha1").update([engine, J[id].source, voix[id].secondes].join("\n")).digest("hex").slice(0, 12);
+const hashOf = (id) => createHash("sha1").update([engine, JSON.stringify(DESKTOP), J[id].source, voix[id].secondes].join("\n")).digest("hex").slice(0, 12);
 const exists = (f) => fs.access(path.resolve(root, "public", f)).then(() => true, () => false);
 
 const todo = [];

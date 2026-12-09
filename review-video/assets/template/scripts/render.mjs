@@ -1,7 +1,9 @@
 // Renders the final MP4 in Chrome itself (Remotion web renderer): the browser decodes the
 // clips and encodes the video itself, with the graphics card. Measured about 5 times faster than
 // the classic renderer, which photographs every image.
-// Usage: node scripts/render.mjs [--frames 0-599] [--muet] [--fenetre] [--classique]
+// This is the renderer to use, always. `--classique` exists only as a last resort if Chrome
+// fails on the montage: say so to the user before using it.
+// Usage: node scripts/render.mjs [--frames 0-599] [--muet] [--fenetre]
 import { execSync } from "node:child_process";
 import { copyFileSync, createReadStream, existsSync, mkdirSync, statSync } from "node:fs";
 import http from "node:http";
@@ -21,8 +23,8 @@ if (args.includes("--classique")) {
   const range = frames ? ` --frames=${frames[0]}-${frames[1]}` : "";
   execSync(`npx remotion render ReviewVideo "${file}" --concurrency=4${range}`, { cwd: root, stdio: "inherit" });
 } else {
-  if (!config.licenceRemotion)
-    throw new Error('Renseigner "licenceRemotion" dans video.config.json : "free-license" si l\'entreprise y a droit (https://remotion.dev/license), sinon la clé de licence. À défaut : --classique.');
+  // Laizy is a company of up to 3 people: Remotion's free licence applies, no key is needed.
+  const licence = config.licenceRemotion || "free-license";
   const svg = [config.marque.logo, config.marque.motif].filter((f) => f?.endsWith(".svg"));
   if (svg.length) throw new Error(`Images de marque en SVG (${svg.join(", ")}) : ce moteur les rend mal. Les convertir avec scripts/rasterize.mjs et pointer la config sur les PNG.`);
 
@@ -60,9 +62,9 @@ if (args.includes("--classique")) {
     }, 2000);
     let result;
     try {
-      result = await page.evaluate(([range, muted, key]) => window.render(range, muted, key), [frames, args.includes("--muet"), config.licenceRemotion]);
+      result = await page.evaluate(([range, muted, key]) => window.render(range, muted, key), [frames, args.includes("--muet"), licence]);
     } catch (e) {
-      throw new Error(`Rendu navigateur en échec : ${e.message.slice(0, 600)} ${errors.join(" | ").slice(0, 600)}\nEssayer --classique.`);
+      throw new Error(`Rendu navigateur en échec : ${e.message.slice(0, 600)} ${errors.join(" | ").slice(0, 600)}\nEn dernier recours : --classique (environ 5 fois plus lent).`);
     } finally {
       clearInterval(progress);
     }

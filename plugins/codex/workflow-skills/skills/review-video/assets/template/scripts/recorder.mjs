@@ -12,11 +12,16 @@ import { config, root } from "./config.mjs";
 export { root };
 export const out = path.resolve(root, "public/clips");
 export const base = config.baseUrl;
-export const DESKTOP = config.viewport ?? { width: 1280, height: 840 };
+// A developer's screen in 1080p, always: the app is laid out exactly as on a real desktop
+// (breakpoints, columns, wrapping). A smaller window breaks the layout of apps that are not
+// responsive, and films a layout nobody uses.
+export const DESKTOP = config.viewport ?? { width: 1920, height: 1080 };
 export const PHONE = { width: 390, height: 844 };
-// Captured at 2× so that the footage, enlarged and zoomed in the montage, stays sharp. The screencast
-// ignores the context's deviceScaleFactor and sends CSS-sized images: the browser-wide flag fixes it.
-const SCALE = 2;
+// Capture density: enough pixels for a 2.5× zoom in the 1320-px frame of the montage, at most 2×.
+// 1920 px wide → 1.75× (3360×1890); 1280 → 2×. A 1080p window at 2× (3840×2160) was measured too
+// heavy: scenes stayed jerky even filmed alone. The screencast ignores the context's deviceScaleFactor
+// and sends CSS-sized images: the browser-wide flag fixes it.
+const SCALE = Math.min(2, Math.ceil((4 * 3300) / DESKTOP.width) / 4);
 
 let browser;
 export async function start() {

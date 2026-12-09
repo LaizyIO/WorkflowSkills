@@ -37,9 +37,13 @@ Read [script-writing.md](references/script-writing.md) before step 3, [filming.m
 
 ### Configure
 
-`video.config.json` holds everything project-specific: `baseUrl` and `selecteurPret` (an element present once a page is ready), `bandeau` (label of the browser frame, say that the data is fictitious when it is), `marque` (logo, optional motif, font files and six colours, all taken from the project's own brand: copy the assets into `public/brand/`, never restyle them; logo and motif must be PNG, convert SVG files with `node scripts/rasterize.mjs public/brand/logo.svg:990`), `licenceRemotion` (see below), `profil` and `personnes` when the app has demo profiles, and `voix`.
+`video.config.json` holds everything project-specific: `baseUrl` and `selecteurPret` (an element present once a page is ready), `bandeau` (label of the browser frame, say that the data is fictitious when it is), `marque` (logo, optional motif, font files and six colours, all taken from the project's own brand: copy the assets into `public/brand/`, never restyle them; logo and motif must be PNG, convert SVG files with `node scripts/rasterize.mjs public/brand/logo.svg:990`), `viewport` (leave 1920×1080, see below), `licenceRemotion` (leave `"free-license"`, see below), `profil` and `personnes` when the app has demo profiles, and `voix`.
 
 Use the project's design contract for the colours. A brand motif that the charter forbids altering must be shown unaltered (no opacity, no recolouring).
+
+### Film in a 1080p browser window
+
+Always film in a desktop browser window of 1920×1080, the screen of a developer: the app is laid out as on a real desktop. A smaller window breaks the layout of apps that are not responsive (columns squeezed, elements overlapping, misplaced zooms), and even a responsive app would show a layout nobody uses. Do not reduce the window to make text bigger in the video: zooms are there for that. The recorder captures at 1.75× (3360×1890), enough for a sharp 2.5× zoom; 2× at this size is too heavy and makes scenes jerky. Gestures written for another window size must be checked again: positions and scrolling change.
 
 ### Order matters: voice before filming
 
@@ -49,13 +53,15 @@ The voice sets the length of every scene. Filming reads `src/voix.json` and each
 
 - `synthesize.mjs` only sends scenes whose text changed (and prints the cost first; nothing is sent without `--yes`).
 - `record.mjs` only films scenes whose voice length, gestures or recorder changed; `--force` films everything. It films 3 scenes at a time and re-films alone any scene where the machine dropped images.
-- `render.mjs` always renders the whole video, in Chrome itself (about 6 minutes for 9 minutes of video on the reference machine). `--frames 3000-3599 --muet` renders an excerpt in seconds to check one scene.
+- `render.mjs` always renders the whole video, in Chrome itself (Remotion's web renderer, about 6 minutes for 9 minutes of video on the reference machine). `--frames 3000-3599 --muet` renders an excerpt in seconds to check one scene.
 
 Because of this, iterate freely on one scene, and render only when the montage is right. To look at the montage without rendering, use `npx remotion studio`: it plays the video live with the voice.
 
-### Remotion licence
+### Render in Chrome, always
 
-The fast renderer needs a Remotion licence key in `licenceRemotion`. `"free-license"` is only valid for individuals and companies of up to 3 people (https://remotion.dev/license); above that the company needs a paid licence. Never set it on your own: ask the user which applies. Without a key, `node scripts/render.mjs --classique` uses the classic renderer (about 5 times slower, same result).
+The final MP4 is always rendered in Chrome (`node scripts/render.mjs`), never with the classic Remotion renderer: it is about 5 times faster for the same picture. Laizy is a small company (up to 3 people), so Remotion's free licence applies: `licenceRemotion` stays `"free-license"` and no key is needed (https://remotion.dev/license). If the skill is used by a larger company, it needs its own licence key in that field.
+
+`--classique` remains only as a last resort, if Chrome fails on the montage; say so to the user before using it.
 
 ## Verify before delivering
 
@@ -77,4 +83,4 @@ A render that finished is not a video that is right. Check, and report what you 
 
 - Web applications only; a native app needs a device recorder this skill does not have.
 - Subtitles follow the length of the sentences, not the actual speech, so they can be slightly off.
-- The fast renderer draws SVG images incompletely (hence the PNG rule) and may not support every CSS feature: after changing the montage, compare a still from `render.mjs --frames` with the Studio. See [performance.md](references/performance.md) for measured figures and what does and does not help.
+- The Chrome renderer draws SVG images incompletely (hence the PNG rule) and may not support every CSS feature: after changing the montage, compare a still from `render.mjs --frames` with the Studio. See [performance.md](references/performance.md) for measured figures and what does and does not help.

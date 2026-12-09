@@ -1,6 +1,8 @@
 # Filming the scenes
 
-`scripts/journeys.mjs` holds one entry per filmed scene. The recorder opens a fresh browser for each scene (so demo data is never polluted by a previous scene), draws a visible cursor, and films at twice the page size so that zooms stay sharp.
+`scripts/journeys.mjs` holds one entry per filmed scene. The recorder opens a fresh browser for each scene (so demo data is never polluted by a previous scene), draws a visible cursor, and films a desktop window of 1920×1080 captured at 1.75× (3360×1890) so that zooms up to 2.5× stay sharp.
+
+The window is always 1920×1080, a developer's screen: apps that are not responsive lose their layout in a smaller window, and zooms then land in the wrong place. If a project's `video.config.json` sets another `viewport`, put it back to 1920×1080 unless the user asks otherwise; the capture scale follows the width on its own (2× at 1280). Changing the window size re-films every scene and calls for checking the gestures again (a sticky header or a scroll can leave a zoom with an empty box).
 
 ```js
 "07-panier": scene("07-panier", "club", "/panier", async (h, { p, sec, btn, notice }) => {
