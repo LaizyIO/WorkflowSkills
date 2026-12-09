@@ -1,12 +1,12 @@
 # Workflow Skills Codex Marketplace
 
-Use this directory as the partial path when adding the marketplace in Codex:
+Import the repository root without a sparse/partial path. Codex discovers:
 
 ```text
-plugins/codex
+.agents/plugins/marketplace.json
 ```
 
-The marketplace exposes the `workflow-skills` plugin from:
+The marketplace name is `workflow-skills`. The old `feature-implementation-skills` registration must be replaced, not upgraded in place. The marketplace exposes the plugin from:
 
 ```text
 plugins/codex/workflow-skills

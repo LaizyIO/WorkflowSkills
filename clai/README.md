@@ -264,9 +264,17 @@ Dans Codex, ajouter une place de marche avec:
 
 - Source: `git@github.com:LaizyIO/WorkflowSkills.git`
 - Reference Git: `main`
-- Chemins partiels: `plugins/codex`
+- Chemins partiels: laisser vide (racine du depot).
 
-Le chemin `plugins/codex` contient le `marketplace.json` Codex, qui pointe vers le plugin `workflow-skills`.
+Le manifest `.agents/plugins/marketplace.json` a la racine du depot pointe vers `plugins/codex/workflow-skills`. Le nom du marketplace est `workflow-skills`. Une ancienne inscription `feature-implementation-skills` doit etre remplacee, car une mise a jour refuse un changement de nom.
+
+```powershell
+codex plugin marketplace add git@github.com:LaizyIO/WorkflowSkills.git --ref main
+codex plugin add workflow-skills@workflow-skills
+# Apres verification de la nouvelle installation, si l'ancien nom est present :
+codex plugin marketplace remove feature-implementation-skills
+codex plugin marketplace upgrade workflow-skills
+```
 
 
 ## Maquettes UI avec Codex (clai 1.2.0)

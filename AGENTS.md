@@ -271,7 +271,8 @@ Pour importer cette suite dans Codex comme marketplace:
 
 - Source: `git@github.com:LaizyIO/WorkflowSkills.git`
 - Reference Git: `main`
-- Chemins partiels: `plugins/codex`
+- Chemins partiels: laisser vide (importer la racine du depot).
+- Manifest Codex: `.agents/plugins/marketplace.json` ; nom attendu: `workflow-skills`.
 
 ---
 

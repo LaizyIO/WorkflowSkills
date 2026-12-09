@@ -46,5 +46,6 @@ tags:
 - [[DEV-Taste-Design-References]]
 - [[DEV-Audit-Skills-Design-Contextuel]]
 - [[DEV-Lexique-Design-Contextuel]]
+- [[DEV-Nettoyage-Installation-Codex]]
 - [[DEV-Desactivation-Mojibake]]
 - [[DEV-Maintenance-templates-et-skills-dual-target]]
