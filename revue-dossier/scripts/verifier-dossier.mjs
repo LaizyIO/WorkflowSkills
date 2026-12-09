@@ -11,17 +11,27 @@
 //     --arret <id>          ne vérifier que cet arrêt
 //     --avant <adresse>     l'adresse de l'état d'avant (sinon : `reference.adresse`, ou l'entrée de launch.json)
 //
+// Option --application : vérifier comme une revue d'application même si .revue/application.json ne
+// liste pas ce dossier.
+//
 // Les lieux d'avant (`avant`) sont vérifiés de même sur l'état de référence, s'il répond : démarre
 // l'entrée `reference.serveur` avant de lancer la vérification.
 //
 // L'app doit déjà tourner. Chrome ou Edge du poste est utilisé : rien n'est téléchargé.
 // Une connexion par recette est jouée comme Slipstream la joue : le mot de passe du compte de test
 // est lu là où le dossier le dit, gardé en mémoire, jamais affiché ni écrit.
+//
+// Revue d'application (le dossier est listé dans .revue/application.json) : le dossier ne porte aucune
+// connexion, la personne se connecte elle-même. La vérification se connecte avec les comptes de test
+// de la déclaration, seulement sur une adresse aux données fictives (bac à sable, application locale),
+// refuse une adresse aux données réelles ou inconnue, arrête toute requête qui écrirait, et refuse ce
+// qui dépend d'une donnée (cible, route, texte, préparation).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { creerConnexion } from "./connexion-recette.mjs";
+import { capacitesDuFormat, controlerDonnees, corpusDuCode, corpusFixes, dossierPourEssai, estUneRevueDApplication, garderAdresse, garderLeReseau, lireActions, lireApplication } from "./application.mjs";
 
 const args = process.argv.slice(2);
 const option = (nom) => {
@@ -36,6 +46,9 @@ if (!fichier) {
 const chemin = resolve(fichier);
 const projet = resolve(dirname(chemin), "..", "..");
 const dossier = JSON.parse(readFileSync(chemin, "utf8").replace(/^﻿/, ""));
+const dossierId = dirname(chemin).split(/[\\/]/).pop();
+const application = lireApplication(projet);
+const enApplication = args.includes("--application") || estUneRevueDApplication(application, dossierId);
 
 // ---------- ce qui se voit sans ouvrir la page ----------
 
@@ -48,7 +61,7 @@ const arrets = (dossier.arrets ?? []).filter((a) => !option("arret") || a.id ===
 if (!dossier.projet) erreurs.push("« projet » manque");
 if (!profils.size) erreurs.push("« profils » est vide");
 if (!arrets.length) erreurs.push(option("arret") ? `arrêt « ${option("arret")} » absent du dossier` : "« arrets » est vide");
-if (profils.size > 1 && !["stockage", "recette"].includes(dossier.connexion?.type)) erreurs.push("plusieurs profils sans « connexion » (stockage ou recette) : le lecteur ne saura pas en changer");
+if (!enApplication && profils.size > 1 && !["stockage", "recette"].includes(dossier.connexion?.type)) erreurs.push("plusieurs profils sans « connexion » (stockage ou recette) : le lecteur ne saura pas en changer");
 if (dossier.connexion?.type === "recette") {
   if (JSON.stringify(dossier.connexion.etapes ?? []).includes("{secret}") && (dossier.connexion.etapes ?? []).some((e) => e.type !== "appeler" && JSON.stringify(e).includes("{secret}"))) erreurs.push("connexion : « {secret} » n'a sa place que dans un appel");
   for (const p of profils.values()) {
@@ -78,7 +91,7 @@ for (const a of arrets) {
   if (a.avant && !a.avant.route?.startsWith("/")) erreurs.push(`${ou} : « avant.route » doit commencer par /`);
   if (a.avant?.profil && !profils.has(a.avant.profil)) erreurs.push(`${ou} : profil d'avant « ${a.avant.profil} » inconnu`);
   // Une route qui porte un identifiant de donnée (un numéro long, un identifiant tiré au hasard) ne tient que sur une base précise.
-  if (/\/([0-9a-f]{8}-[0-9a-f-]{20,}|\d{5,})(\/|\?|$)/i.test(a.lieu?.route ?? "") && !profils.get(a.lieu?.profil)?.jeu) avertissements.push(`${ou} : la route porte un identifiant de donnée (${a.lieu.route}). Elle ne tiendra que sur cette base : passe par la liste et un geste « cliquer », ou nomme le jeu de données du profil (« jeu »).`);
+  if (!enApplication && /\/([0-9a-f]{8}-[0-9a-f-]{20,}|\d{5,})(\/|\?|$)/i.test(a.lieu?.route ?? "") && !profils.get(a.lieu?.profil)?.jeu) avertissements.push(`${ou} : la route porte un identifiant de donnée (${a.lieu.route}). Elle ne tiendra que sur cette base : passe par la liste et un geste « cliquer », ou nomme le jeu de données du profil (« jeu »).`);
   if (a.nature === "modifie" && !a.avant) avertissements.push(`${ou} : modifié, sans lieu d'avant. Où était-ce avant le lot ? Sans « avant », pas de comparaison sur cet arrêt.`);
 }
 const avecAvant = arrets.filter((a) => a.avant);
@@ -86,7 +99,7 @@ if (avecAvant.length && !dossier.reference) avertissements.push(`${avecAvant.len
 if (!option("arret")) {
   if (!dossier.ecrans?.length) avertissements.push("« ecrans » est vide : l'agent de la revue ne saura pas où aller");
   if ((dossier.vocabulaire ?? []).length < 10) avertissements.push(`« vocabulaire » : ${(dossier.vocabulaire ?? []).length} mot(s). Dix à trente noms propres et sigles, pour la transcription des questions dites.`);
-  if (!arrets.some((a) => a.simule)) avertissements.push("aucun arrêt ne dit ce qui est simulé. Une maquette simule toujours quelque chose (date figée, données inventées, connexion), et une app en développement tourne sur des données d'essai : dis-le sur le premier arrêt.");
+  if (!enApplication && !arrets.some((a) => a.simule)) avertissements.push("aucun arrêt ne dit ce qui est simulé. Une maquette simule toujours quelque chose (date figée, données inventées, connexion), et une app en développement tourne sur des données d'essai : dis-le sur le premier arrêt.");
   if (dossier.connexion?.type === "recette" && avecAvant.length) avertissements.push(`${avecAvant.length} arrêt(s) portent un « avant », mais la connexion est une recette : Slipstream ne la rejoue pas dans la fenêtre d'avant, qui montrera l'écran de connexion de l'ancienne version. Retire les « avant », ou garde-les pour des écrans visibles sans connexion.`);
 }
 for (const [cle, s] of Object.entries(schemas)) {
@@ -176,7 +189,10 @@ try {
 } catch {
   avertissements.push(".revue/carte.json illisible : les profils de la carte n'ont pas été comparés à ceux du dossier");
 }
-for (const p of carte?.profils ?? []) {
+// Une revue d'application porte sur les rôles d'un compte réel : les rôles que le dossier ne couvre pas
+// sont listés à part (a-reprendre.md), pas déclarés comme des comptes de démonstration.
+const rolesHors = enApplication ? (carte?.profils ?? []).filter((p) => p?.id && !profils.has(p.id)).map((p) => p.id) : [];
+for (const p of enApplication ? [] : carte?.profils ?? []) {
   if (p?.id && !profils.has(p.id)) erreurs.push(`profil « ${p.id} » de la carte absent du dossier : déclare chaque compte de démonstration, avec sa valeur de connexion, même si aucun arrêt ne s'en sert`);
 }
 const accueilDe = (p) => p.accueil ?? carte?.profils?.find((q) => q?.id === p.id)?.accueil;
@@ -217,6 +233,27 @@ function adresseDeBase() {
   return null;
 }
 const base = adresseDeBase();
+
+// ---------- la revue d'application ----------
+
+let capacites = null;
+if (enApplication) {
+  if (!application) erreurs.push("--application : .revue/application.json manque. Déclare la revue d'application (où relever, avec quels comptes) avant de la vérifier.");
+  else if (application.erreurs) erreurs.push(...application.erreurs);
+  capacites = await capacitesDuFormat().catch((e) => ({ personne: false, motif: false, note: e.message }));
+  const r = controlerDonnees(dossier, { corpus: corpusDuCode(projet), capacites, fixes: corpusFixes(projet, application), mots: lireActions(projet)?.mots ?? [] });
+  erreurs.push(...r.erreurs);
+  avertissements.push(...r.avertissements);
+  if (rolesHors.length && !existsSync(join(dirname(chemin), "a-reprendre.md"))) avertissements.push(`rôles de la carte sans arrêt dans ce dossier (${rolesHors.join(", ")}) : liste à part leurs arrêts dans a-reprendre.md, à côté du dossier`);
+  if (base && application && !application.erreurs) {
+    try {
+      garderAdresse(application, base);
+    } catch (e) {
+      erreurs.push(e.message);
+    }
+  }
+  if (!lireActions(projet)) avertissements.push(".revue/actions.json manque : les GET qui ont un effet ne sont pas arrêtés pendant la vérification (actions-serveur.mjs --ecrire)");
+}
 
 /** L'adresse de l'état d'avant, comme le lecteur la trouve. Une entrée absente de launch.json est une erreur : le lecteur ne saura pas le servir. */
 function adresseAvant() {
@@ -408,12 +445,15 @@ const DANS_LA_PAGE = () => {
 
 // ---------- connexion (stockage ou recette) : connexion-recette.mjs, partagé avec releve-ecrans.mjs ----------
 
-const connexion = creerConnexion({ dossier, projet, base });
+// Revue d'application : la vérification joue la connexion d'essai de la déclaration, jamais celle du dossier.
+const dossierEssai = enApplication ? dossierPourEssai(dossier, application, base) : dossier;
+const connexion = creerConnexion({ dossier: dossierEssai, projet, base });
+const profilEssai = (p) => dossierEssai.profils.find((q) => q.id === p?.id) ?? p;
 
 /** Ouvre une route sous un profil, comme le lecteur : la session posée avant que la page ne démarre. */
 async function ouvrir(page, profil, adresse, route, avant = false) {
   // L'état d'avant n'est pas connecté par recette : le lecteur ne la rejoue pas dans cette fenêtre.
-  await connexion.poser(page, profil, { avant });
+  await connexion.poser(page, profilEssai(profil), { avant });
   await page.addInitScript(DANS_LA_PAGE);
   const reponse = await page.goto(new URL(route, adresse).href, { waitUntil: "domcontentloaded", timeout: 20000 });
   if (reponse && reponse.status() >= 400) throw new Error(`la route répond ${reponse.status()}`);
@@ -422,6 +462,8 @@ async function ouvrir(page, profil, adresse, route, avant = false) {
 
 const largeur = dossier.lancement?.largeur ?? 1240;
 const contexte = await navigateur.newContext({ viewport: { width: Math.max(largeur, 1240), height: 860 } });
+// Sur l'application réelle, rien n'écrit pendant la vérification : ce qui écrirait est arrêté et dit.
+const arretees = enApplication ? await garderLeReseau(contexte, base, lireActions(projet)) : [];
 const captures = args.includes("--captures") ? join(dirname(chemin), "verification") : null;
 if (captures) {
   mkdirSync(captures, { recursive: true });
@@ -559,4 +601,11 @@ if (aTaper.length) console.log(`${adressesVues} page(s) sans accès direct ouver
 await navigateur.close();
 erreurs.push(...erreursAvant);
 console.log(`\n${n - introuvables} arrêt(s) vérifié(s) sur ${n}${avecAvant.length ? `, ${avantVus} lieu(x) d'avant sur ${avecAvant.length}` : ""}.${captures ? ` Captures : ${captures}` : ""}`);
+if (enApplication) {
+  const vues = new Map();
+  for (const x of arretees) vues.set(`${x.methode} ${x.chemin}`, x);
+  if (vues.size) avertissements.push(`requêtes arrêtées pendant la vérification, qui auraient écrit (${vues.size}) : ${[...vues.values()].map((x) => `${x.methode} ${x.chemin} (${x.raison})`).join(", ")}. Si un geste de préparation les a lancées, il écrit : retire-le.`);
+  console.log(`\nRevue d'application : connexion d'essai sur ${base}, ${arretees.length} requête(s) qui écrivaient arrêtée(s). Format installé : ${capacites?.note ?? "inconnu"}.`);
+  if (rolesHors.length) console.log(`Rôles de la carte sans arrêt ici (à lister à part) : ${rolesHors.join(", ")}.`);
+}
 finir(erreurs.length ? 1 : 0);

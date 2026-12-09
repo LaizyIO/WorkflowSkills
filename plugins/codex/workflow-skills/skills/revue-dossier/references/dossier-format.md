@@ -27,6 +27,8 @@ The contract between this skill and Slipstream. Slipstream reads it with `packag
   // Without `reference`, stops that carry an `avant` are not compared (the reader says so in a warning).
 
   "connexion": { "type": "stockage", "zone": "session", "cle": "nova-profile" },
+  // A review of the client's real application has NO `connexion` and no `valeur` / `compte` on its
+  // profiles: the person is logged in under their own account (see revue-application.md).
   // How the page switches profile: the profile's `valeur` is written under `cle` in sessionStorage
   // ("session") or localStorage ("local"), then the page is reloaded.
   //

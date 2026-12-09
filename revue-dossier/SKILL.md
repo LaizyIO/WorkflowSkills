@@ -1,6 +1,6 @@
 ---
 name: revue-dossier
-description: Write the review dossier of a finished batch of work (a mockup, an iteration after a client meeting, a development batch) so that the person can walk through the real page stop by stop in Slipstream's review mode — what changed, which decision it comes from, what nobody decided — keep the map of the whole project (roles, menus, screens, where each function is, which code each screen comes from) up to date, and verify with Playwright that every stop points at an element that exists. Run on request, at the end of a mockup or feature workflow, when the user asks for a "dossier de revue", a "revue du lot", or to "préparer la revue".
+description: Write the review dossier of a finished batch of work (a mockup, an iteration after a client meeting, a development batch) so that the person can walk through the real page stop by stop in Slipstream's review mode — what changed, which decision it comes from, what nobody decided — keep the map of the whole project (roles, menus, screens, where each function is, which code each screen comes from) up to date, and verify with Playwright that every stop points at an element that exists. Also for a review of the client's real application (declared in `.revue/application.json`): surveyed only on a sandbox or a local run with test accounts, no dependence on data, roles instead of accounts, and `.revue/actions.json` classing every server endpoint. Run on request, at the end of a mockup or feature workflow, when the user asks for a "dossier de revue", a "revue du lot", or to "préparer la revue".
 ---
 
 # Revue dossier
@@ -23,6 +23,20 @@ Read [references/dossier-format.md](references/dossier-format.md) before writing
 - It tells the truth about provenance. Every stop either cites a source (meeting decision with its time, requirement id, commit) or carries an **alerte** saying that nobody decided it. An unsourced claim presented as decided is the worst defect a dossier can have.
 - It is short where it speaks: two or three sentences per stop, written for someone who was not in the conversation. No file names, no component names, no "I".
 - It points at things that exist. A stop whose target is not on the page is a bug of this skill, found here and not during the visit.
+
+## A review of the client's real application
+
+Laizy Revue can play a review on the client's own application (since 9 December 2026): the client's agent walks through screens that show **the client's real data, under the client's own account**. The dossier must then hold on any study's data and never act. Read [references/revue-application.md](references/revue-application.md) before such a dossier. In short:
+
+1. **Recognise it, and settle it once.** Run `node <skill>/scripts/application.mjs <project>`: it says whether the project declares an application review (`.revue/application.json`) and, if not, which clues it found (Laizy Revue tags in the site, a server entry and no `maquette/`, dossiers with a `recette`). Tell the person what the guess rests on. When nothing settles it, propose the declaration and write it with their answer.
+2. **Survey and verify only where there is no real data**: the project's sandbox, or the application run locally with test accounts. Ask the person where and with which accounts when the declaration does not say; never under a person's account, never with a password you were not pointed to. The scripts refuse an address the declaration marks `reelles` (or does not list) and stop every request that writes, and every GET that `actions.json` does not class as a read. Say what they stopped.
+3. **Depend on no data** (§9.1). The verification refuses a target given by a text that is a data value, a route with an identifier, a `remplir` or a click on something that writes (or on a red word of the project), and a `connexion` or an account on a role. For each refusal, explain it to the person and take the neutral form: a block title, a button or a label the application writes; the list instead of the record; a text that says what the screen does, not what it holds. Data that is the same on purpose (the sandbox's test cases) is declared in `fixes` and gives a warning.
+4. **Roles, not accounts.** `profils` are the roles of the map, with no `valeur` and no `compte`: the agent never switches account, and the dossier has no `connexion` (the person is logged in). The test accounts live in the declaration and are used only by the scripts, in a throwaway copy of the dossier. Stops for other roles than the one the review is for are listed apart in `.revue/<dossier>/a-reprendre.md`.
+5. **Write `.revue/actions.json`** next to `carte.json`, from the code, and compare it with the code on every pass: `node <skill>/scripts/actions-serveur.mjs <project> --ecrire`, then `--verifier`. Every endpoint is `lecture`, `ecrit`, `sensible` or `rouge` (with its family of §7.3); a GET with an effect says it; what is not classified is `sensible`. Read the code of each proposal before you accept it, and report new and vanished routes.
+6. **Until Slipstream's format reads them (lot P4)**, write no `connexion.type: "personne"`, no route pattern and no `attendre`: place a stop that needs a record on its list and note it in `a-reprendre.md`. The verification adopts these fields by itself the day the installed format accepts them.
+7. **No « zones non lues ».** They were abandoned (D21–D23): never write them, never rely on them.
+
+Step 0 below (how it starts, how it logs in, which accounts) applies to the test environment; its point 5 does not: in an application review the dossier carries no `connexion` and no account. The other steps are unchanged.
 
 ## Workflow
 
@@ -231,6 +245,8 @@ A dossier that passes with no warning is not yet a good dossier: the script cann
 
 When the batch answered notes, start with them: how many are corrected and how many you left, and why. Say what happened to the project map: written for the first time (how many roles, menu entries and screens, how many screens without their code) or updated (which screens were looked at again), and the result of its verification. Then tell the person, briefly: how many stops and chapters, how many alertes (things Claude added) and open questions, what could not be sourced, what is simulated, and the result of the verification (all targets found, today and before, with the command to replay it). Say what you wrote outside `.revue/` (the `launch.json` entry) or what the person must add by hand. Then how to open it: Slipstream, the project's sheet, tab Audit, view Revue.
 
+For an application review, add: where you surveyed and verified (the environment and its data, the accounts' roles, never a password), how many requests the guard stopped and why, what `actions.json` says (how many endpoints per class, the red ones, new and vanished routes since the last pass, what you reclassified after reading the code), the stops left for other roles and those waiting for the format (`a-reprendre.md`), and every refusal of §9.1 with the neutral form you took.
+
 ## Rules
 
 - Never present as decided what a source does not decide. When in doubt, it is an alerte.
@@ -242,3 +258,4 @@ When the batch answered notes, start with them: how many are corrected and how m
 - Write only under `<project>/.revue/`, plus the `launch.json` entries a review needs: the one that serves the state before the batch, and the one that starts an application made of several processes.
 - Never create or change an account, never change the application's data, never write a password, a token or a key anywhere. A role without a usable test account is reported, not worked around.
 - One dossier per batch. A later batch gets a new folder; do not rewrite an old dossier except to fix a target that the verification refuses.
+- An application review is surveyed and verified on a sandbox or a local run with test accounts, never on real data and never under a person's account; the dossier depends on no data, carries no account, and `actions.json` is compared with the server code on every pass.

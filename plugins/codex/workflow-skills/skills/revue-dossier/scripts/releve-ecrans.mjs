@@ -19,6 +19,11 @@
 //     --pause <ms>              attendre encore avant de relever (un panneau qui s'anime avant de s'afficher)
 //     --long <n>                combien de caractères de chaque bloc montrer (240)
 //     --playwright <dossier>    où trouver `playwright` ou `playwright-core` (sinon : ici)
+//     --application             une revue d'application : la connexion d'essai et les comptes de test de
+//                               .revue/application.json (du projet de --dossier, sinon du dossier courant),
+//                               jamais sur une adresse aux données réelles ou inconnue, et aucune requête
+//                               qui écrit (elles sont arrêtées). Implicite quand --dossier est un dossier
+//                               que la déclaration liste.
 //
 //   node releve-ecrans.mjs --base http://127.0.0.1:5181 --stockage session:nova-profile club@/ club@/panier dsi@/doublons
 //   node releve-ecrans.mjs --base http://localhost:5190 --dossier .revue/2026-11-20-lot/dossier.json admin@/inbox admin@/dossiers
@@ -30,6 +35,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { creerConnexion } from "./connexion-recette.mjs";
+import { dossierPourEssai, estUneRevueDApplication, garderAdresse, garderLeReseau, lireActions, lireApplication } from "./application.mjs";
 
 const args = process.argv.slice(2);
 const AVEC_VALEUR = ["--base", "--stockage", "--dossier", "--cliquer", "--pause", "--long", "--playwright"];
@@ -59,6 +65,19 @@ if (option("dossier")) {
   const chemin = resolve(option("dossier"));
   dossier = JSON.parse(readFileSync(chemin, "utf8").replace(/^﻿/, ""));
   projet = resolve(dirname(chemin), "..", "..");
+}
+// Revue d'application : on ne relève que sur une adresse aux données fictives, avec les comptes de test.
+const application = lireApplication(projet);
+const enApplication = args.includes("--application") || (option("dossier") && estUneRevueDApplication(application, dirname(resolve(option("dossier"))).split(/[\\/]/).pop()));
+if (enApplication) {
+  try {
+    if (!application) throw new Error(".revue/application.json manque : déclare la revue d'application (où relever, avec quels comptes) avant de relever");
+    garderAdresse(application, base);
+    dossier = dossierPourEssai(dossier, application, base);
+  } catch (e) {
+    console.error(e.message);
+    process.exit(2);
+  }
 }
 const profils = new Map((dossier.profils ?? []).map((p) => [p.id, p]));
 const connexion = creerConnexion({ dossier, projet, base });
@@ -93,10 +112,11 @@ if (!navigateur) {
 
 for (const e of ecrans) {
   const contexte = await navigateur.newContext({ viewport: { width: 1440, height: 900 } });
+  const arretees = enApplication ? await garderLeReseau(contexte, base, lireActions(projet)) : null;
   const page = await contexte.newPage();
   try {
     // Un profil que le dossier ne connaît pas vaut par son nom (maquette : la valeur rangée).
-    if (e.profil) await connexion.poser(page, profils.get(e.profil) ?? { id: e.profil, valeur: e.profil });
+    if (e.profil) await connexion.poser(page, profils.get(e.profil) ?? (enApplication ? dossierPourEssai({ profils: [{ id: e.profil, nom: e.profil }] }, application, base).profils[0] : { id: e.profil, valeur: e.profil }));
     const reponse = await page.goto(new URL(e.route, base).href, { waitUntil: "domcontentloaded", timeout: 20000 });
     // Une app qui interroge son API en continu n'est jamais « au repos » : on attend que la page se pose.
     await page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});

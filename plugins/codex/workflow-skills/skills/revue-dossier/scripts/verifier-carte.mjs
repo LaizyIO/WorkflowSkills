@@ -200,8 +200,20 @@ if (base && !erreurs.length) {
   if (!cheminDossier || !existsSync(cheminDossier)) {
     erreurs.push("--base demande un dossier de revue qui dise comment se connecter (--dossier <dossier.json>)");
   } else {
-    const dossier = JSON.parse(readFileSync(cheminDossier, "utf8").replace(/^﻿/, ""));
+    let dossier = JSON.parse(readFileSync(cheminDossier, "utf8").replace(/^﻿/, ""));
     const { creerConnexion } = await import("./connexion-recette.mjs");
+    // Revue d'application : la carte s'ouvre avec les comptes de test, sur une adresse aux données fictives.
+    const app = await import("./application.mjs");
+    const declaration = app.lireApplication(projet);
+    const enApplication = app.estUneRevueDApplication(declaration, dirname(cheminDossier).split(/[\\/]/).pop());
+    if (enApplication) {
+      try {
+        dossier = app.dossierPourEssai(dossier, declaration, base);
+      } catch (e) {
+        console.error(e.message);
+        process.exit(2);
+      }
+    }
     const connexion = creerConnexion({ dossier, projet, base });
     const comptes = new Map((dossier.profils ?? []).map((p) => [p.id, p]));
     const pw = await chargerPlaywright();
@@ -244,6 +256,7 @@ if (base && !erreurs.length) {
         continue;
       }
       const contexte = await navigateur.newContext({ viewport: { width: 1440, height: 900 } });
+      if (enApplication) await app.garderLeReseau(contexte, base, app.lireActions(projet));
       const page = await contexte.newPage();
       try {
         await connexion.poser(page, compte);
