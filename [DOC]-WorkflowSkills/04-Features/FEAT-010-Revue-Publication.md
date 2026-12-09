@@ -3,7 +3,7 @@ title: FEAT-010 Revue publication
 type: feature
 status: review
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-09
 tags:
   - skill
   - revue
@@ -41,6 +41,10 @@ Contrat avec le script : `[DOC]-Slipstream/03-Architecture/ARCH-Envoi-d-une-revu
   - `publier.ps1` : lit la clé de l'agence dans le Gestionnaire d'identifiants de Windows (`laizy-revue.Slipstream`) et envoie.
 - La même copie pour Codex : `plugins/codex/workflow-skills/skills/revue-publication/`.
 - L'entrée dans `.claude-plugin/marketplace.json`, plugin 1.11.0.
+## Mise à jour du 9 décembre 2026 (plugin 1.13.0)
+
+Publication d'une revue d'application : sans maquette, par le pont `scripts/revue-application.mjs` ([[ADR-008-Pont-Publication-Application]]), code serveur après relecture, origine rappelée, fichiers ignorés par git refusés, recherche de données réelles. `publier.ps1 --application`. Détail dans [[FEAT-011-Revue-Application]].
+
 
 ## Source de vérité
 

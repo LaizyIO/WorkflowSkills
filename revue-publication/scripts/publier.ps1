@@ -3,9 +3,12 @@
 # The key is read from the entry "laizy-revue" of the service "Slipstream" (target
 # "laizy-revue.Slipstream", the way Slipstream's keyring writes its keys), put in LAIZY_REVUE_CLE for
 # this process only, and removed at the end. It is never printed. If LAIZY_REVUE_CLE is already set,
-# it is used as is. Every argument is passed to « revue-publication.mjs publier ».
+# it is used as is. Every argument is passed to « revue-publication.mjs publier », or, when the first
+# one is --application, the others to « revue-application.mjs publier » (a review of the client's
+# application: no mockup).
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File publier.ps1 --sans-construire [--public client] …
+#   powershell -NoProfile -ExecutionPolicy Bypass -File publier.ps1 --application --projet . [--dossier <id>] …
 #
 # To store the key, once, in a terminal (the key is typed in a masked prompt, never shown):
 #   cmdkey /generic:laizy-revue.Slipstream /user:laizy-revue /pass
@@ -50,8 +53,13 @@ if (-not $env:LAIZY_REVUE_CLE) {
   Remove-Variable cle
   $posee = $true
 }
+$Script = "revue-publication.mjs"
+if ($Arguments.Count -gt 0 -and $Arguments[0] -eq "--application") {
+  $Script = "revue-application.mjs"
+  $Arguments = @($Arguments | Select-Object -Skip 1)
+}
 try {
-  & node (Join-Path $PSScriptRoot "revue-publication.mjs") publier @Arguments
+  & node (Join-Path $PSScriptRoot $Script) publier @Arguments
   $code = $LASTEXITCODE
 } finally {
   if ($posee) { Remove-Item Env:LAIZY_REVUE_CLE -ErrorAction SilentlyContinue }

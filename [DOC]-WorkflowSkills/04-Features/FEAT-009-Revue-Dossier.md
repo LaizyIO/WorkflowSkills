@@ -3,7 +3,7 @@ title: FEAT-009 Revue dossier
 type: feature
 status: approved
 created: 2026-11-30
-updated: 2026-12-07
+updated: 2026-12-09
 tags:
   - skill
   - revue
@@ -36,6 +36,10 @@ Reprise des deux changements faits dans Slipstream le 6 décembre (`70b557e`, `e
 
 - **Tous les comptes de démonstration dans le dossier**, au moins tous les rôles de la carte, avec leur `accueil`, qu'un arrêt s'en serve ou non : l'agent et la visite guidée ne passent que sous un profil du dossier. `verifier-dossier.mjs` refuse un profil de la carte absent du dossier et ouvre chaque profil sans arrêt à son accueil ; `verifier-carte.mjs` en fait une erreur au lieu d'un avertissement.
 - **Pages sans accès direct** : `"acces": "adresse"` sur un écran que rien n'ouvre dans l'application (modèle de mail, page d'erreur). `verifier-dossier.mjs` ouvre chacune par son adresse, sous son profil.
+
+## Mise à jour du 9 décembre 2026 (plugin 1.13.0)
+
+Revue de l'application réelle du client : déclaration `.revue/application.json`, relevé et vérification seulement sans données réelles, refus de ce qui dépend des données, rôles au lieu de comptes, `.revue/actions.json` tiré du code serveur. Deux scripts nouveaux (`application.mjs`, `actions-serveur.mjs`) et une référence (`references/revue-application.md`). Détail dans [[FEAT-011-Revue-Application]].
 
 
 ## Source de vérité

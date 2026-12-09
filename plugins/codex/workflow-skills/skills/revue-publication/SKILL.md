@@ -1,6 +1,6 @@
 ---
 name: revue-publication
-description: Publish a review for the client in Laizy Revue from a project that has a review dossier (`.revue/<dossier>/dossier.json`) — walk the person through what goes (meetings one by one, files that carry amounts, questions for the client), review everything that would leave the agency (Laizy's prices and quotes, secrets, internal asides and judgments in meetings, people outside the project, what is not for the client), write `controle.json` with a proposal for each point, let the person decide, check the archive dry, and send it only after an explicit yes. Run when the user asks to "publier la revue", "publier pour le client", "envoyer la revue à Laizy Revue", or when the publication script says "la relecture n'a pas tourné : lance le skill revue-publication".
+description: Publish a review for the client in Laizy Revue from a project that has a review dossier (`.revue/<dossier>/dossier.json`) — walk the person through what goes (meetings one by one, files that carry amounts, questions for the client), review everything that would leave the agency (Laizy's prices and quotes, secrets, internal asides and judgments in meetings, people outside the project, what is not for the client), write `controle.json` with a proposal for each point, let the person decide, check the archive dry, and send it only after an explicit yes. Also publishes a review of the client's real application (no mockup, server code after review, origin reminded). Run when the user asks to "publier la revue", "publier pour le client", "envoyer la revue à Laizy Revue", or when the publication script says "la relecture n'a pas tourné : lance le skill revue-publication".
 ---
 
 # Revue publication
@@ -29,7 +29,24 @@ node <skill>/scripts/revue-publication.mjs <liste|choisir|publier> [options]
 
 Run it from the project root (or pass `--projet <dir>`). `--dossier <id>` picks the review dossier, otherwise the most recent one in `.revue/`. `--json` gives one JSON object, to read the state reliably; the text output is what you show the person. Node 20 or later.
 
-The copy in `scripts/` is built from Slipstream (`packages/revue-publication`, `pnpm --filter revue-publication build`, file `dist/revue-publication.mjs`); see "Provenance" at the end. The command reference is in [references/relecture.md](references/relecture.md#the-script).
+The copy in `scripts/` is built from Slipstream (`packages/revue-publication`, `pnpm --filter revue-publication build`, file `dist/revue-publication.mjs`); see "Provenance" at the end. The command reference is in [references/relecture.md](references/relecture.md) (section « The script »).
+
+## A review of the client's application
+
+When the project declares it (`.revue/application.json`, `"revue": "application"`, the dossier listed in `dossiers`; skill `revue-dossier`), the review plays on the client's real application, not on a mockup. The workflow below is the same, with these differences; a mockup review behaves exactly as before.
+
+- **No mockup.** Nothing is built: the archive carries the dossier, the map, `.revue/actions.json`, the copy of the project and its index, and the manifest carries `application`, never `maquette`. Slipstream's script does not know this case yet: `scripts/revue-application.mjs` drives it (same choices, same review, same `controle.json`) and assembles the archive without a mockup.
+  ```
+  node <skill>/scripts/revue-application.mjs verifier --projet . [--dossier <id>]
+  node <skill>/scripts/revue-application.mjs publier --projet . [--dossier <id>] --a-blanc "<temp>/<projet>-<dossier>.zip"
+  ```
+  `verifier` is run at step 1 and again before the dry run. It refuses: a dossier that is not declared, a `connexion` or an account in the dossier, a missing `actions.json` or one that disagrees with the server code (`actions-serveur.mjs --verifier`), the server code left unticked, and a file ignored by git that would go.
+- **The origin is declared in Laizy Revue's back office, not in the archive.** Tell the person which origin the review expects (`origine` of the declaration, printed by `verifier` and by the dry run): it must be among the project's origins in the back office (« Clients et projets »), or the review will not open on the application.
+- **The server code goes, after the review.** It is set aside by default (« le code du serveur »); for an application review the client's agent needs it to answer "what happens when I click". Tick each folder of `serveur.code` at step 2b (`choisir --cocher "<chemin>"`), after telling the person why. The review of step 4 then reads it like any code: secrets (connection strings, keys, test accounts, `appsettings*.json`, `.env`), Laizy's prices and quotes, internal asides in comments. Step 2c: the client's code is not always named `code` by the list (`src` is a folder of its own); keep it by its group after showing the passages, and keep alone each file the list refuses to keep with the group (`honoraires` is often the client's own business word).
+- **A file ignored by git does not go.** Slipstream's script does not read `.gitignore`: a local file of test accounts (`comptes-dev.local`) or a local configuration would go with the server code. `verifier` names them; propose `ecarter` (point `secret`, or `autre`), or untick them.
+- **Real data.** The dossier was surveyed on a sandbox or a local run, but a survey, a screenshot or a copied text may have brought real data in (a person's name, an e-mail address, a phone number, a file number, an amount, an address). `verifier` lists the traces it finds in the dossier, the map, `actions.json` and `a-reprendre.md`; read each one, and read the dossier for the rest. A real data is a point `donnee-personnelle`, `version-client` (the dossier and the map are never set aside). The `verification/` screenshots never go: check they are unticked or ignored by git.
+- **The agency's working notes** in `.revue/<dossier>/` (`a-reprendre.md`, a local verification script) are not for the client: propose `ecarter`.
+- **Sending.** After the yes, `publier.ps1 --application --projet . [--dossier <id>] [--public …]` reads the key the same way and runs `revue-application.mjs publier`. There is nothing to build again: the archive is assembled from the same files as the dry run.
 
 ## Workflow
 
@@ -139,3 +156,4 @@ End with what went (or what was checked, for a dry run), what was set aside and 
 
 - `scripts/revue-publication.mjs`: built from Slipstream `packages/revue-publication` 0.1.0, commit `c8b6ee4` of the branch `fix/revue-publication-fuites` (5 December 2026), which fixes three leaks found while testing this skill; rebuild and copy again once it is merged. The script is edited in Slipstream, built there, and copied here; its tests live there.
 - `scripts/lots-a-relire.mjs`, `scripts/publier.ps1`, this file and the reference are edited here.
+- `scripts/revue-application.mjs` is a bridge, edited here, until Slipstream's script publishes an application review itself: it loads `revue-publication.mjs`, replaces the one line of the manifest that describes the mockup, and calls its own functions (`preparer`, `assembler`, `envoyer`). If that line or one of those functions changes in Slipstream, the bridge refuses to publish and says so. The lasting fix belongs to Slipstream `packages/revue-publication` (an `application` option to `publier`); the bridge is removed then.

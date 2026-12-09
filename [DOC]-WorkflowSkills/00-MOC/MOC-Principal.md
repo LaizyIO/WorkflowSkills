@@ -3,7 +3,7 @@ title: MOC-Principal
 type: moc
 status: approved
 created: 2026-05-17
-updated: 2026-10-05
+updated: 2026-12-09
 tags:
   - moc
 ---
@@ -11,6 +11,7 @@ tags:
 # MOC Principal
 
 ## Features
+- [[FEAT-011-Revue-Application]] — `revue-dossier` et `revue-publication` pour une revue sur l'application réelle du client
 - [[FEAT-010-Revue-Publication]] — skill `revue-publication` : publier une revue pour le client dans Laizy Revue, relecture comprise
 - [[FEAT-008-Review-Video]] — skill `review-video` : vidéo explicative de revue d'une app ou d'une maquette
 - [[FEAT-007-Taste-Design-References]]
@@ -33,6 +34,7 @@ tags:
 
 ## ADR
 - [[ADR-007-Integration-Taste-Awesome-Design]]
+- [[ADR-008-Pont-Publication-Application]]
 - [[ADR-006-Methode-Design-Contextuel]]
 - [[ADR-005-Maquettes-Images-Codex]]
 - [[ADR-002-Architecture-dual-target-Claude-Codex]]
