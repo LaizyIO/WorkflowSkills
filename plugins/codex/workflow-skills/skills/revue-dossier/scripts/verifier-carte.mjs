@@ -14,11 +14,17 @@
 // qui sont bien sur la carte, les routes que le code déclare et que la carte ne dit pas.
 // Avec --base, chaque écran est ouvert sous un de ses profils (connecté comme Slipstream le fait) et
 // chaque entrée de menu est cherchée dans la navigation de la page. L'application doit déjà tourner.
-// Rien n'y est cliqué qui enregistre : la vérification ne fait que regarder.
+// Le chemin déclaré d'un écran hors menu (`depuis`) est joué sous chacun de ses profils : l'écran de
+// départ ouvert, la cible trouvée et cliquée comme le curseur de Laizy Revue le fait, la route atteinte
+// comparée à celle de l'écran. C'est le seul clic de cette vérification, et il ne fait qu'ouvrir.
+// Revue d'application : seulement sur une adresse que la déclaration permet (bac à sable, application
+// locale), toute requête qui écrirait arrêtée, et jamais un clic sur ce qui écrit ou dépend d'une donnée.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { DANS_LA_PAGE } from "./page-rules.mjs";
+import { controlerCarteEcrite, lireCarteEcrite, routeAOuvrir } from "./visite-format.mjs";
 
 const args = process.argv.slice(2);
 const AVEC_VALEUR = ["--base", "--dossier", "--playwright"];
@@ -122,6 +128,22 @@ for (const e of carte.ecrans ?? []) {
   if (!estChemin(e.route)) continue;
   const auMenu = (carte.menus ?? []).some((m) => (m.entrees ?? []).some((en) => estChemin(en.route) && ecranDe(en.route, m.profil) === e));
   if (!auMenu && !e.arrive) avertissements.push(`écran ${e.route} : ni au menu, ni « arrive » (comment y arrive-t-on ?)`);
+  if (!auMenu && !e.depuis) avertissements.push(`écran ${e.route} : hors menu et sans chemin jouable (« depuis ») : la revue l'ouvrira d'un coup, sans curseur. Déclare le clic qui l'ouvre ; si aucun clic n'y mène, laisse-le ainsi et dis-le dans le compte rendu`);
+}
+
+// ---------- la carte comme les lecteurs la lisent (visite-format) ----------
+
+const lue = lireCarteEcrite(carte);
+// What the checks above already say in their own words is not said twice.
+const own = erreurs.length > 0;
+/** The screens whose declared path the readers keep, in the form they play it. */
+const paths = (lue.carte?.ecrans ?? []).filter((e) => e.depuis);
+// A path the reader sets aside is never played: here it is an error, not a warning.
+erreurs.push(...lue.avertissements.filter((a) => a.includes("`depuis`")));
+if (lue.carte) {
+  const control = controlerCarteEcrite(lue.carte);
+  erreurs.push(...control.erreurs.filter((m) => m.includes("`depuis`") || !own));
+  avertissements.push(...control.avertissements.filter((m) => m.includes("`depuis`")));
 }
 
 // ---------- les dossiers de revue du projet ----------
@@ -194,6 +216,8 @@ for (const [r, f] of declarees) if (!ecranDe(r)) avertissements.push(`le code d�
 
 let ouverts = 0;
 let entreesVues = 0;
+let pathsPlayed = 0;
+const pathsToPlay = paths.reduce((n, e) => n + e.profils.length, 0);
 const base = option("base");
 if (base && !erreurs.length) {
   const cheminDossier = option("dossier") ? resolve(option("dossier")) : dernier ? join(revue, dernier, "dossier.json") : null;
@@ -219,6 +243,29 @@ if (base && !erreurs.length) {
         console.error(e.message);
         process.exit(2);
       }
+    }
+    // Looking at a mockup clicks nothing; playing a path does. A project that has an application review is
+    // clicked only at an address its declaration allows, or on this machine.
+    const declared = declaration ? app.environnementDe(declaration, base) : undefined;
+    const guarded = enApplication || !!declared;
+    const actions = guarded ? app.lireActions(projet) : null;
+    let playable = paths;
+    if (paths.length && declaration && !enApplication && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(base).hostname)) {
+      try {
+        app.garderAdresse(declaration, base);
+      } catch (e) {
+        erreurs.push(`chemins déclarés (« depuis ») non joués : ${e.message}`);
+        playable = [];
+      }
+    }
+    const rules = guarded && playable.length ? { corpus: app.corpusDuCode(projet), capacites: {}, fixes: app.corpusFixes(projet, declaration), mots: app.motsDeActions(actions) } : null;
+    if (rules) {
+      playable = playable.filter((e) => {
+        const r = app.checkPathClick(`écran ${e.route}, « depuis »`, startOf(e), e.depuis.cible, rules);
+        erreurs.push(...r.erreurs);
+        avertissements.push(...r.avertissements);
+        return !r.erreurs.length;
+      });
     }
     const connexion = creerConnexion({ dossier, projet, base });
     const comptes = new Map((dossier.profils ?? []).map((p) => [p.id, p]));
@@ -262,7 +309,8 @@ if (base && !erreurs.length) {
         continue;
       }
       const contexte = await navigateur.newContext({ viewport: { width: 1440, height: 900 } });
-      if (enApplication) await app.garderLeReseau(contexte, base, app.lireActions(projet));
+      const stopped = guarded ? await app.garderLeReseau(contexte, base, actions) : [];
+      await contexte.addInitScript(DANS_LA_PAGE);
       const page = await contexte.newPage();
       try {
         await connexion.poser(page, compte);
@@ -297,6 +345,24 @@ if (base && !erreurs.length) {
             erreurs.push(`écran ${e.route} sous ${id} : ne s'ouvre pas (${String(err.message ?? err).split("\n")[0]})`);
           }
         }
+        // The declared paths: each click opens, from its starting screen, the very route of its screen.
+        for (const e of playable.filter((x) => x.profils.includes(id))) {
+          const before = stopped.length;
+          const label = `écran ${e.route} sous ${id} : chemin déclaré (« depuis » ${e.depuis.ecran})`;
+          try {
+            const r = await playPath(page, e, regarder, rules && ((button) => app.buttonWrites(button, rules.mots)));
+            if (r.problem) erreurs.push(`${label} : ${r.problem}`);
+            else {
+              pathsPlayed++;
+              if (r.rule.startsWith("sinon")) avertissements.push(`${label} : cible trouvée par le repli seulement`);
+              if (r.slow) avertissements.push(`${label} : l'écran met plus de 1,5 s à s'ouvrir après le clic, plus que le curseur n'attend (un serveur de développement à son premier passage ? relance pour le savoir)`);
+            }
+          } catch (err) {
+            erreurs.push(`${label} : ${String(err.message ?? err).split("\n")[0]}`);
+          }
+          const wrote = [...new Set(stopped.slice(before).map((x) => `${x.methode} ${x.chemin}`))];
+          if (wrote.length) avertissements.push(`${label} : requêtes arrêtées pendant le trajet (${wrote.join(", ")}). Si le clic les a lancées, il écrit : vise autre chose`);
+        }
       } catch (err) {
         erreurs.push(`profil « ${id} » : connexion impossible (${String(err.message ?? err).split("\n")[0]})`);
       } finally {
@@ -305,6 +371,50 @@ if (base && !erreurs.length) {
     }
     await navigateur.close();
   }
+}
+
+/** The route a declared path starts from. */
+function startOf(e) {
+  return routeAOuvrir(lue.carte.ecrans.find((x) => x.id === e.depuis.ecran));
+}
+
+/** Is the page at this route? Same path, and the same search when the route has one: the rule of the reader. */
+function isAt(address, route) {
+  const at = new URL(address);
+  const wanted = new URL(route, base);
+  const trimmed = (p) => p.replace(/\/+$/, "") || "/";
+  return trimmed(at.pathname) === trimmed(wanted.pathname) && (!wanted.search || wanted.search === at.search);
+}
+
+/**
+ * Plays the declared path of a screen: opens its starting screen, clicks the target, and waits for the route.
+ * `writes` (application review): does a button with this label write? Such a button is never clicked.
+ */
+async function playPath(page, e, open, writes) {
+  const start = startOf(e);
+  const wanted = routeAOuvrir(e);
+  const reached = () => {
+    const u = new URL(page.url());
+    return u.pathname + u.search;
+  };
+  await open(page, start);
+  if (!isAt(page.url(), start)) return { problem: `l'écran de départ ${start} ne s'ouvre pas sous ce profil, la page arrive sur ${reached()}` };
+  if (isAt(page.url(), wanted)) return { problem: `l'écran de départ ${start} est déjà à la route ${wanted} : le clic ne prouve rien` };
+  const target = await page.evaluate((c) => window.__aim(c), e.depuis.cible);
+  if (target.problem) return { problem: `${target.problem} sur ${start} — ${JSON.stringify(e.depuis.cible)}` };
+  if (writes && target.button && writes(target.button)) return { problem: `la cible est le bouton « ${target.button} », qui écrit : il n'a pas été cliqué. Un chemin ne fait qu'ouvrir` };
+  const clicked = Date.now();
+  // A click that loads another page cuts this call: what counts is the address it leads to.
+  await page.evaluate(() => window.__press()).catch((err) => {
+    if (!/context was destroyed|navigation|Target closed/i.test(String(err.message ?? err))) throw err;
+  });
+  let arrived = null;
+  while (!isAt(page.url(), wanted) && Date.now() - clicked < 6000) await page.waitForTimeout(50);
+  if (isAt(page.url(), wanted)) arrived = Date.now() - clicked;
+  // A screen that sends back elsewhere as soon as it opens is not reached.
+  await page.waitForTimeout(400);
+  if (arrived === null || !isAt(page.url(), wanted)) return { problem: `le clic devait ouvrir ${wanted}, la page est sur ${reached()}${isAt(page.url(), start) ? " (elle n'a pas quitté l'écran de départ)" : ""} — ${JSON.stringify(e.depuis.cible)}` };
+  return { rule: target.rule, slow: arrived > 1500 };
 }
 
 async function chargerPlaywright() {
@@ -327,7 +437,7 @@ const nEcrans = (carte.ecrans ?? []).length;
 const nEntrees = (carte.menus ?? []).reduce((n, m) => n + (m.entrees ?? []).length, 0);
 const avecCode = (carte.ecrans ?? []).filter((e) => (e.code ?? []).length).length;
 console.log(`Carte de ${carte.projet ?? "?"} : ${profils.size} profils, ${nEntrees} entrées de menu, ${nEcrans} écrans, dont ${avecCode} avec leur code.`);
-if (base) console.log(`Dans la page (${base}) : ${ouverts} ouvertures d'écran réussies, ${entreesVues} entrées de menu retrouvées sur ${nEntrees}.`);
+if (base) console.log(`Dans la page (${base}) : ${ouverts} ouvertures d'écran réussies, ${entreesVues} entrées de menu retrouvées sur ${nEntrees}${pathsToPlay ? `, ${pathsPlayed} chemins déclarés joués jusqu'à leur écran sur ${pathsToPlay}` : ""}.`);
 else console.log("La page n'a pas été ouverte (pas de --base) : seule la forme est vérifiée.");
 for (const a of avertissements) console.log(`  à lire : ${a}`);
 for (const e of erreurs) console.log(`  ERREUR : ${e}`);

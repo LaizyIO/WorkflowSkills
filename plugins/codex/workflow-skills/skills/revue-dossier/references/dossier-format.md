@@ -341,6 +341,10 @@ One file per project, next to the dossiers, committed with them. Read by Slipstr
       "sert": "Tout ce que le club sait d'un licencié : son identité, ses licences, ses pièces.",
       "profils": ["club"],
       "arrive": "depuis la liste des licenciés, un clic sur une ligne",
+      "depuis": {
+        "ecran": "licencies",
+        "cible": { "css": "table tbody tr:first-child", "sinon": { "texte": "Durand" } }
+      },
       "fonctions": [{ "quoi": "modifier l'identité", "ou": "bouton « Modifier » en haut de la fiche" }],
       "code": ["maquette/src/pages/Personne.tsx"]
     }
@@ -364,11 +368,22 @@ One file per project, next to the dossiers, committed with them. Read by Slipstr
 | `ecrans[].sert` | yes | What the screen is for, one sentence, for a newcomer. 320 characters at most. No bare code, no file name. |
 | `ecrans[].profils` | yes | The profile ids that can open it. |
 | `ecrans[].arrive` | when it is in no menu | How one gets there, completing "On y arrive …": "depuis la liste des dossiers, un clic sur une ligne". |
+| `ecrans[].depuis` | when a click leads to it and it is in no menu | The playable path (visite-format 0.8.0): `ecran`, the `id` of the screen one starts from, and `cible`, what is clicked there. See below. |
 | `ecrans[].fonctions[]` | no | What one does there: `quoi` ("fusionner deux dossiers") and `ou` (where to click: "menu « Plus d'actions », puis « Fusionner »"). A plain string is read as `quoi`. Sixteen at most. |
 | `ecrans[].code[]` | no | Files of the project the screen comes from, relative to the project root, most specific first, eight at most. Must exist. Empty when unknown: never guessed. |
 | `ecrans[].maj` | no | Day this screen was last looked at. |
 
 A menu entry whose route carries a search part (`/licencies?vue=a-renouveler`) is matched to its screen without it. The map is a help to aim, not a boundary: the agent may open any route of the application, on the map or not.
+
+### The playable path of a screen that is in no menu (`depuis`)
+
+Laizy Revue leads to a screen with a cursor: a visible link to the route, else its menu entry, else this path; with none of them, the route opens at once, without the cursor.
+
+- `ecran`: a screen of the map, open to every profile of this one, preferably in the menu. If it is not, it has its own `depuis`: three starting screens in a row at most, no loop.
+- `cible`: a target like any other (`css`, `section`, `texte` + `remonter`, `sinon`). It must be visible and uncovered without any gesture before it; the click lands on what is drawn at its middle (46 px down at most on a tall block), a link inside a row included.
+- One click opens the screen's `exemple`, or its route when it has no identifier. Another record of the same form is not covered by the path: the reader goes to the starting screen, then looks for a visible link to that record.
+- When the reader drops a path (unknown starting screen, unreadable target), the rest of the screen stays. Loops, chains that are too long, a starting screen closed to a profile and a missing `exemple` are errors of the verification; a starting screen that is not in the profile's menu is a warning.
+- Absent when no click leads to the screen. `arrive` stays in every case.
 
 ## Limits
 
