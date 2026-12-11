@@ -347,13 +347,20 @@ function textesDeCible(c, sortie = [], niveau = 0) {
   return sortie;
 }
 
+/** The red word, or the button tied to a write, that this label carries (`motsDeActions`). */
+function redWord(label, mots = []) {
+  const norm = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, " ").toLowerCase();
+  return mots.find((m) => m.libelle && norm(label).includes(norm(m.libelle)));
+}
+/** Does a button with this label write, as far as its words and `actions.json` say? */
+export const buttonWrites = (label, mots) => !!redWord(label, mots) || ECRIT.test(label);
+
 /**
  * Ce qui, dans un dossier de revue d'application, ne tient pas sur des données réelles (§9.1) :
  * une cible par un texte qui est une donnée, une route avec un identifiant, un texte qui décrit le
  * contenu de l'écran, une préparation qui écrit, une connexion écrite dans le dossier.
  */
 export function controlerDonnees(dossier, { corpus, capacites = {}, fixes = [], mots = [] }) {
-  const norm = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, " ").toLowerCase();
   const erreurs = [];
   const avertissements = [];
   if (dossier.connexion && !(dossier.connexion.type === "personne" && capacites.personne)) {
@@ -390,7 +397,7 @@ export function controlerDonnees(dossier, { corpus, capacites = {}, fixes = [], 
       if (g.type === "remplir") erreurs.push(`${geste} : remplir un champ sur l'application réelle peut écrire. Une préparation ne fait que lire : ouvrir, déplier, changer d'onglet.`);
       const libelle = [g.texte, g.cible?.texte, g.cible?.section, g.cible?.css].filter(Boolean).join(" ");
       // `mots` : les mots rouges et les boutons des actions qui écrivent (`boutonsQuiEcrivent`).
-      const rouge = g.type === "cliquer" && mots.find((m) => m.libelle && norm(libelle).includes(norm(m.libelle)));
+      const rouge = g.type === "cliquer" && redWord(libelle, mots);
       if (rouge) erreurs.push(`${geste} : « ${rouge.libelle} » est ${rouge.quoi ?? `un mot rouge du projet (actions.json, famille ${rouge.famille ?? "?"})`} : une préparation ne le touche jamais.`);
       else if (g.type === "cliquer" && ECRIT.test(libelle)) erreurs.push(`${geste} : « ${libelle} » ressemble à un geste qui écrit. Une préparation ne fait que lire ; si c'est bien une lecture (un onglet, un filtre), vise-le autrement.`);
       if (g.type === "cocher") avertissements.push(`${geste} : cocher peut enregistrer un réglage sur l'application réelle ; vérifie que ce n'est qu'un filtre de l'écran.`);
@@ -408,6 +415,20 @@ export function controlerDonnees(dossier, { corpus, capacites = {}, fixes = [], 
     }
   }
   return { erreurs, avertissements };
+}
+
+/**
+ * The same rules on the click of a declared path (`depuis` of the map): it is a preparation gesture like
+ * another, so it aims at nothing that comes from the data and never touches what writes. `rules` is what
+ * `controlerDonnees` takes.
+ */
+export function checkPathClick(label, startRoute, cible, rules) {
+  const gesture = { id: "p", lieu: { route: startRoute, preparation: [{ type: "cliquer", cible }] } };
+  const prefix = "arrêt « p », préparation 1 (cliquer)";
+  // The route of the starting screen is the map's own example: only the gesture is judged here.
+  const of = (list) => list.filter((m) => m.startsWith(prefix)).map((m) => label + m.slice(prefix.length));
+  const r = controlerDonnees({ arrets: [gesture] }, rules);
+  return { erreurs: of(r.erreurs), avertissements: of(r.avertissements) };
 }
 
 // ---------- la garde du réseau pendant une vérification ----------

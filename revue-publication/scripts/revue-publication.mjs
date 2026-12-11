@@ -1507,6 +1507,7 @@ function lireCarteEcrite(v) {
   const connus = new Set(profils.map((p) => p.id));
   const ecrans = [];
   const ids = /* @__PURE__ */ new Set();
+  const entries = [];
   for (const x2 of tableau(o.ecrans).slice(0, ECRANS_ECRITS_MAX)) {
     const e = objet4(x2);
     const route = chemin(e.route, 160);
@@ -1543,6 +1544,19 @@ function lireCarteEcrite(v) {
       code: [...new Set(tableau(e.code).map(fichier).filter(Boolean))].slice(0, 8),
       ...maj ? { maj } : {}
     });
+    if (e.depuis !== void 0 && e.depuis !== null)
+      entries.push({ screen: ecrans.at(-1), declared: e.depuis });
+  }
+  for (const { screen, declared } of entries) {
+    const d = objet4(declared);
+    const from = net(d.ecran, 60);
+    const cible = lireCible(d.cible);
+    if (!ids.has(from))
+      avertissements.push(`\xE9cran ${screen.route} : \`depuis\` \xE9cart\xE9, ${from ? `l'\xE9cran de d\xE9part \xAB ${from} \xBB n'est pas sur la carte` : "sans \xE9cran de d\xE9part"}`);
+    else if (!cible)
+      avertissements.push(`\xE9cran ${screen.route} : \`depuis\` \xE9cart\xE9, sa cible est illisible`);
+    else
+      screen.depuis = { ecran: from, cible };
   }
   const menus = [];
   for (const x2 of tableau(o.menus).slice(0, PROFILS_MAX)) {

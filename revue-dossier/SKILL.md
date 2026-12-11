@@ -188,7 +188,7 @@ A dossier only lists the screens of its batch. The agent of the review must know
 <project>/.revue/carte.json
 ```
 
-Its format is in the reference, "The project map". It holds: the **roles** (`profils`, the same ids as in the dossiers), the **menu** of each role in the order the page shows it, and **every screen** of the application with its route, what it is for (`sert`), who opens it, how one gets there when it is not in a menu (`arrive`), what one does there and where (`fonctions`), and **which files of the project it comes from** (`code`).
+Its format is in the reference, "The project map". It holds: the **roles** (`profils`, the same ids as in the dossiers), the **menu** of each role in the order the page shows it, and **every screen** of the application with its route, what it is for (`sert`), who opens it, how one gets there when it is not in a menu (`arrive`, the sentence, and `depuis`, the click the review plays), what one does there and where (`fonctions`), and **which files of the project it comes from** (`code`).
 
 **First time (no `carte.json` yet): map everything.**
 
@@ -197,6 +197,19 @@ Its format is in the reference, "The project map". It holds: the **roles** (`pro
 3. **Each screen, from the page and the documents.** Survey it once under one of its profiles (the same survey as step 1 of the workflow). Write `titre` as the page shows it and `sert` in one sentence **for someone who discovers the project**, from what the requirements and feature documents say the screen is for, not from its code: "La liste des personnes du club, avec l'état de leur licence", not "Composant de liste paginée". Then `fonctions`: what a user does there and where to click ("renouveler des licences" / "cocher des lignes puis « Ajouter au panier »"). This index is what the agent searches when asked "comment on…".
 4. **The code of each screen.** `code` lists the files the screen comes from, relative to the project, most specific first: the page component, then what is proper to it (its panel, its form, its API controller or handler). Not the shared layout, not the design system. When you cannot tell, leave `code` empty rather than guess: the verification reports it, and a wrong file is worse than none.
 5. **A route with an identifier** gets an `exemple`: a real route on the test data that the profiles of the dossiers see. Without it the agent cannot open the screen directly.
+6. **The playable path of each screen that is in the menu of none of its profiles** (`depuis`). Laizy Revue shows every change of screen with a cursor that moves and clicks; for such a screen it can only do so if the map says what to click:
+
+   ```json
+   "arrive": "depuis la liste des licenciés, un clic sur une ligne",
+   "depuis": { "ecran": "licencies", "cible": { "css": "table tbody tr:first-child", "sinon": { "texte": "Durand" } } }
+   ```
+
+   - **`ecran`**: the `id` of the screen one starts from, open to **every** profile of the screen. Prefer one that is in the menu; otherwise it declares its own `depuis`, three starting screens in a row at most.
+   - **`cible`**: what is clicked there, a target like those of the stops. **One click must open the screen's `exemple`** (its route, when it has no identifier): choose the `exemple` and the target together, for instance the first row of the list and the record it opens. Aim at something sturdy: a hand-written attribute or id, a link by the beginning of its address (`a[href^="/licencies/"]`), a role and its label, a rank in a named table; never a generated class name. Add a `sinon` by the visible text when there is one.
+   - **The click only opens.** Never a button that saves, sends, creates or deletes, even if the screen shows up afterwards. One click, no gesture before it: when a menu or a tab must be opened first, take another starting place.
+   - **Keep `arrive`**: the sentence stays for the agent and the person, `depuis` is for the cursor.
+   - **No click leads there** (the link of an e-mail, an error page, an address one types): leave `depuis` out, never a click that ends up elsewhere. The review then opens the route at once, without the cursor. The verification warns about each such screen; name them in the report, with the reason.
+   - **A review of the real application**: the target depends on no data (no `sinon` by a name or a number, only by a text the application writes) and is not a button that writes. Prefer a real link (`<a href>`): the reader refuses to click a plain button that does not say what it opens. The `exemple` is a record of the test data; on the client's data it does not exist, and the cursor then needs a visible link to the record it is sent to.
 
 What the first two real maps (iReseau and Clerc, 21 November 2026) taught:
 
@@ -211,7 +224,8 @@ What the first two real maps (iReseau and Clerc, 21 November 2026) taught:
 **Every later dossier: update, do not redo.** Read the existing map and its `base` commit, then `git diff --stat <base>..HEAD`:
 
 - a file listed in some screen's `code` changed: survey that screen again and fix its entry (`titre`, `sert`, `fonctions`), set its `maj`;
-- the router or the navigation changed: add the new screens, remove the ones that are gone, fix the menus;
+- the router or the navigation changed: add the new screens, remove the ones that are gone, fix the menus, and the `depuis` of the screens that started from them;
+- **a screen that is in no menu and has no `depuis`** (a map written before the field existed): add it, whether its files changed or not. This is the one thing to complete on an old map;
 - nothing else is touched. A screen whose files did not change keeps its entry as it is.
 
 Then set the map's `maj` and `base` (the commit you just read) and add the dossier's folder name to `dossiers`. If `base` is missing or unknown to git, say so in the report and check every screen once.
@@ -225,6 +239,10 @@ node <skill>/scripts/verifier-carte.mjs <project>/.revue/carte.json --base <addr
 ```
 
 Without `--base` it checks the shape: every menu entry leads to a described screen, every `code` file exists, every profile and screen of the dossiers is on the map, and it lists the routes the code declares that the map does not mention. With `--base` it also opens each screen under each of its profiles (logged in the way Slipstream does) and looks for each menu entry in the page's navigation. An error is fixed, not shipped; a warning is read.
+
+**The declared paths are verified too.** Without `--base`, the rules of the format: a loop, more than three starting screens, a starting screen a profile cannot open, a missing `exemple`, an unknown starting screen. With `--base`, each `depuis` is played under **each** profile of its screen: the starting screen is opened, the target is found and clicked as the cursor of Laizy Revue does (visible, not covered), and the address must become the screen's `exemple`, or its route. A failure says the screen, the profile and the route reached. Fix the target, or the `exemple` when the list now opens another record; if the click works under one profile only, the screen needs another starting place that works under all of them. Never drop a `depuis` just to silence an error: it is dropped when no click leads there, and the report says so.
+
+On a project with an application review, the paths are clicked only at an address the declaration allows (sandbox, local run), under the network guard: a click on what writes is refused, and a request that would have written during the way is stopped and said.
 
 ### 7. Verify every target with Playwright
 
@@ -246,7 +264,7 @@ A dossier that passes with no warning is not yet a good dossier: the script cann
 
 ### 8. Report
 
-When the batch answered notes, start with them: how many are corrected and how many you left, and why. Say what happened to the project map: written for the first time (how many roles, menu entries and screens, how many screens without their code) or updated (which screens were looked at again), and the result of its verification. Then tell the person, briefly: how many stops and chapters, how many alertes (things Claude added) and open questions, what could not be sourced, what is simulated, and the result of the verification (all targets found, today and before, with the command to replay it). Say what you wrote outside `.revue/` (the `launch.json` entry) or what the person must add by hand. Then how to open it: Slipstream, the project's sheet, tab Audit, view Revue.
+When the batch answered notes, start with them: how many are corrected and how many you left, and why. Say what happened to the project map: written for the first time (how many roles, menu entries and screens, how many screens without their code) or updated (which screens were looked at again), and the result of its verification: how many paths were played out of how many, and **which screens have no playable path and why** (reached only by an address, or a click you could not make work). Then tell the person, briefly: how many stops and chapters, how many alertes (things Claude added) and open questions, what could not be sourced, what is simulated, and the result of the verification (all targets found, today and before, with the command to replay it). Say what you wrote outside `.revue/` (the `launch.json` entry) or what the person must add by hand. Then how to open it: Slipstream, the project's sheet, tab Audit, view Revue.
 
 For an application review, add: where you surveyed and verified (the environment and its data, the accounts' roles, never a password), how many requests the guard stopped and why, what `actions.json` says (how many endpoints per class, the red ones, new and vanished routes since the last pass, what you reclassified after reading the code), the stops left for other roles and those waiting for the format (`a-reprendre.md`), and every refusal of §9.1 with the neutral form you took.
 

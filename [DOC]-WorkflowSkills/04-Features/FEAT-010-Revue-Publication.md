@@ -3,7 +3,7 @@ title: FEAT-010 Revue publication
 type: feature
 status: review
 created: 2026-12-05
-updated: 2026-12-09
+updated: 2026-12-11
 tags:
   - skill
   - revue
@@ -49,6 +49,9 @@ Publication d'une revue d'application : sans maquette, par le pont `scripts/revu
 
 `scripts/revue-publication.mjs` repris de Slipstream `revue-publication` 0.2.0 (`1568e7d`), qui publie lui-même une revue d'application avec `revue/actions.json` ; le pont est retiré ([[ADR-008-Pont-Publication-Application]] remplacé). `publier.ps1` vérifie `actions.json` contre le code du serveur avant d'envoyer une revue d'application ; `--application` est accepté et ignoré. Une revue de maquette part comme avant (archive identique à blanc).
 
+## Mise à jour du 11 décembre 2026 (plugin 1.16.0)
+
+`scripts/revue-publication.mjs` reconstruit avec visite-format 0.8.0 (sources de `revue-publication` 0.2.0 inchangées) : seule différence, la lecture du champ `depuis` de la carte ([[FEAT-009-Revue-Dossier]]). La carte part comme avant, telle qu'elle est dans le projet.
 
 ## Source de vérité
 

@@ -3,7 +3,7 @@ title: FEAT-009 Revue dossier
 type: feature
 status: approved
 created: 2026-11-30
-updated: 2026-12-09
+updated: 2026-12-11
 tags:
   - skill
   - revue
@@ -50,6 +50,21 @@ Cas réel (ML-Mlv) : deux arrêts de la même route visaient `[role=dialog]`. Jo
 - `verifier-dossier.mjs` rejoue tous les arrêts dans l'ordre sur une seule page, comme le lecteur. Erreur : cible couverte, fenêtre étrangère ouverte, cible qui ne trouve pas le même élément que sur une page neuve. Essayé sur le dossier ML-Mlv : une copie avec les anciennes cibles échoue sur « papier », le dossier corrigé passe 48 arrêts sur 48.
 - Décisions de Guillaume (9 décembre) : pas de nouveau geste ; Slipstream referme les fenêtres comme Laizy Revue ; chaque arrêt part de sa route dans les deux lecteurs. Les deux lecteurs restent à aligner sur ce comportement.
 
+## Mise à jour du 11 décembre 2026 (plugin 1.16.0) : le chemin jouable des écrans hors menu
+
+Laizy Revue montre chaque changement d'écran avec un curseur qui se déplace et clique (demande de Guillaume du 11 décembre 2026, FEAT-015 de Laizy Revue). Pour un écran hors menu, la carte déclare le clic qui l'ouvre : `depuis: { ecran, cible }`, ajouté au format dans visite-format 0.8.0 (FEAT-042 de Slipstream), à côté de la phrase `arrive`, qui reste.
+
+- **`SKILL.md`, étape 6 ter** : écrire `depuis` pour chaque écran qui n'est au menu d'aucun de ses profils. Aucun clic n'y mène : pas de `depuis`, et le compte rendu le dit. Une carte d'avant se complète à la mise à jour suivante, même si les fichiers de l'écran n'ont pas changé.
+- **`references/dossier-format.md`** : le champ, ses règles, et la fiche d'un licencié en exemple.
+- **`scripts/verifier-carte.mjs`** :
+  - Sans `--base` : `lireCarteEcrite` et `controlerCarteEcrite` de visite-format sont joués. Leurs erreurs sur `depuis` remontent, et un `depuis` que le lecteur écarterait est une erreur. Un écran hors menu sans `depuis` donne un avertissement.
+  - Avec `--base` : chaque `depuis` est joué sous chaque profil de l'écran. La cible est trouvée et cliquée comme par le curseur de Laizy Revue (visible, pas couverte, clic sur ce qui est dessiné au point visé), puis l'adresse est comparée à l'`exemple` ou à la route. L'échec dit l'écran, le profil et la route obtenue.
+  - Revue d'application : les clics suivent les règles des préparations (ni donnée, ni bouton qui écrit), sous la garde du réseau, et seulement à une adresse que la déclaration permet.
+- **`scripts/visite-format.mjs`** (nouveau) : la lecture de la carte, tirée de l'archive `visite-format-0.8.0.tgz`. Fichier généré, qui ne se modifie pas ici ; son en-tête dit comment le refaire.
+- **`scripts/page-rules.mjs`** (nouveau) : ce que les vérifications jouent dans la page, sorti de `verifier-dossier.mjs` sans changement et partagé avec `verifier-carte.mjs`.
+- **Essais** : `clai/test/revue-carte.test.js`, sur une application d'essai servie en local. Ceux qui ouvrent une page demandent Playwright (`PLAYWRIGHT_DIR`, sinon celui de Laizy Revue sur le poste) et sont sautés sans lui.
+
+Pas vérifié : une vraie application, le calque de Laizy Revue avec une carte écrite par le skill, et la version Codex.
 
 ## Source de vérité
 

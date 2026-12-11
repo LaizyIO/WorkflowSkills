@@ -10,6 +10,7 @@ clai/templates/obsidian/.obsidian/
 !clai/src/design.js
 !clai/test/design-sources.test.js
 !clai/test/revue-application.test.js
+!clai/test/revue-carte.test.js
 !clai/test/fixtures/awesome-ibm-DESIGN.md
 !clai/test/fixtures/awesome-design-md-LICENSE
 !clai/templates/design-sources/**
