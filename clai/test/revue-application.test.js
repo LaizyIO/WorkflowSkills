@@ -302,10 +302,10 @@ test('K: publier.ps1 passes an application review whose actions.json agrees to t
   assert.ok(entreesZip(zip).includes('revue/actions.json'));
 });
 
-// ---------- M. actions.json in the form Laizy Revue reads (visite-format 0.7.0) ----------
+// ---------- M. actions.json in the form Laizy Revue reads (visite-format 0.8.0) ----------
 
 // The reader itself, from Laizy Revue's vendored package when it is on this machine (read only).
-const VISITE_FORMAT_TGZ = process.env.VISITE_FORMAT_TGZ || 'D:/LaizyRevue/vendor/visite-format-0.7.0.tgz';
+const VISITE_FORMAT_TGZ = process.env.VISITE_FORMAT_TGZ || 'D:/LaizyRevue/vendor/visite-format-0.8.0.tgz';
 let lecteur;
 async function lecteurDeLaizyRevue() {
   if (lecteur !== undefined) return lecteur;
@@ -330,7 +330,7 @@ async function lecteurDeLaizyRevue() {
   lecteur = await import(pathToFileURL(path.join(dest, 'package', 'dist', 'production.js')).href);
   return lecteur;
 }
-const sansLecteur = !fs.existsSync(VISITE_FORMAT_TGZ) && 'visite-format 0.7.0 is not on this machine';
+const sansLecteur = !fs.existsSync(VISITE_FORMAT_TGZ) && 'visite-format 0.8.0 is not on this machine';
 
 const SERVER_PARAMS_CS = `var api = app.MapGroup("/api");
 api.MapGet("/dossiers/{reference}", () => Results.Ok());
